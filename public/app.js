@@ -43,7 +43,7 @@
     session: null, view: null, lastV: '', lastPs: '', timer: null, failures: 0,
     hold: null, seenTrick: 0, seenReact: 0, seenChat: 0, unread: 0, chatOpen: false,
     sel: null, drawn: new Set(), busy: false, size: 6, peekTimer: null, chatRenderedId: -1,
-    xferTimer: null, titleBase: document.title,
+    xferTimer: null, trackOpen: true, titleBase: document.title,
   };
 
   /* ---------------------------------------------------------------- api layer */
@@ -351,7 +351,7 @@
   /* -------- game table */
   function seatGeo(n, mySeat) {
     const mob = isMobile();
-    const rx = mob ? 44 : 43, ry = mob ? 45 : 44;
+    const rx = mob ? 38 : 43, ry = mob ? 45 : 44;
     return (seat) => {
       const k = (seat - mySeat + n) % n;
       const a = Math.PI / 2 + (k * 2 * Math.PI) / n;
@@ -411,6 +411,52 @@
 
     renderStatus(v, hold, winnerPid, bySeat);
     renderHand(v, hold);
+    renderTracker(v);
+  }
+
+  /* -------- live bid tracker */
+  function trackerHtml(v, collapsible) {
+    if (!v.round) return '';
+    const inPlay = v.phase === 'bidding' || v.phase === 'playing';
+    const cards = v.round.cards;
+    const played = v.players.reduce((a, p) => a + p.won, 0);
+    const allBid = v.players.every((p) => p.bid !== null);
+    const diff = v.bidsTotal - cards;
+    const total = v.players.reduce((a, p) => a + (p.bid ?? 0), 0);
+    const sum = !allBid ? `Bids so far ${total} · ${cards} tricks`
+      : `Bids ${total} · ${cards} tricks · ${total > cards ? 'over by ' + (total - cards) : 'under by ' + (cards - total)}`;
+    const rows = v.players.map((p) => {
+      const isMe = v.me && p.id === v.me.id;
+      let cls = 'wait', label;
+      if (p.bid === null) label = v.phase === 'bidding' && v.turnSeat === p.seat ? 'Bidding…' : 'Waiting';
+      else {
+        const need = p.bid - p.won;
+        if (need === 0) { cls = 'ok'; label = p.cardsLeft === 0 ? 'Made it' : 'On target'; }
+        else if (need < 0) { cls = 'bad'; label = `Over by ${-need}`; }
+        else if (need > p.cardsLeft) { cls = 'bad'; label = 'Can’t make it'; }
+        else { cls = 'warn'; label = `Needs ${need} more`; }
+      }
+      const pct = p.bid ? Math.min(100, Math.round((p.won / p.bid) * 100)) : p.bid === 0 ? 100 : 0;
+      return `<li class="trow ${cls} ${isMe ? 'me' : ''}">
+        <div class="avatar" style="background:${avatarColor(p.seat)}">${esc(initial(p.name))}</div>
+        <div class="tmain"><div class="tname">${esc(p.name)}${isMe ? ' (you)' : ''}</div>
+          <div class="tbar"><i style="width:${pct}%"></i></div></div>
+        <div class="tnums"><b>${p.won}</b>/<b>${p.bid === null ? '–' : p.bid}</b><span class="tlabel">${label}</span></div>
+      </li>`;
+    }).join('');
+    const head = `<div class="thead"><h3>Live bids</h3><span class="tsum">${inPlay ? `Tricks played ${played}/${cards}` : 'Round over'}</span>
+      ${collapsible ? `<button type="button" class="tgl" data-tracktoggle aria-expanded="${S.trackOpen}">${S.trackOpen ? 'Hide' : 'Show'}</button>` : ''}</div>`;
+    if (collapsible && !S.trackOpen) return head + `<div class="tsum2">${sum}</div>`;
+    return head + `<div class="tsum2">${sum}</div><ul class="tlist">${rows}</ul>`;
+  }
+
+  function renderTracker(v) {
+    const show = v.phase !== 'lobby' && !!v.round;
+    const a = $('#trackerSide'), b = $('#trackerInline');
+    a.classList.toggle('hidden', !show); b.classList.toggle('hidden', !show);
+    if (!show) return;
+    a.innerHTML = trackerHtml(v, false);
+    b.innerHTML = trackerHtml(v, true);
   }
 
   function renderStatus(v, hold, winnerPid, bySeat) {
@@ -663,6 +709,7 @@
       if (!t.closest('#emojiPop') && t.id !== 'emojiBtn') closeEmoji();
 
       if ('closemodal' in d) return closeModal();
+      if ('tracktoggle' in d) { S.trackOpen = !S.trackOpen; return renderTracker(S.view); }
       if (d.card) return onCard(d.card);
       if (d.bid !== undefined) { if (S.busy) return; S.busy = true; await act({ type: 'bid', bid: Number(d.bid) }); S.busy = false; return; }
       if ('playsel' in d) return playSelected();
