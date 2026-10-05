@@ -1,7 +1,7 @@
 import { route } from '../lib/http.js';
 import {
   findByToken, touch, startGame, placeBid, playCard, nextRound, playAgain,
-  autoplayFor, addChat, addReaction, updateSettings, removePlayer, viewFor,
+  autoplayFor, addChat, addReaction, updateSettings, removePlayer, closeRoom, viewFor,
 } from '../lib/room.js';
 import { withRoom, normalizeCode } from '../lib/store.js';
 import { GameError } from '../lib/engine.js';
@@ -28,6 +28,7 @@ export default route('POST', async ({ body }) => {
       case 'react': addReaction(room, pid, String(body.emoji), now); break;
       case 'settings': updateSettings(room, pid, body.settings || {}); break;
       case 'leave': removePlayer(room, pid, pid, now); break;
+      case 'close': closeRoom(room, pid); return { closed: true };
       case 'kick': removePlayer(room, pid, String(body.target), now); break;
       default: throw new GameError('Unknown action.');
     }

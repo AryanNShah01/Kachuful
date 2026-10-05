@@ -11,7 +11,7 @@ Real-time multiplayer Kachuful (also known as Judgement or Oh Hell) for **2 to 8
 - Table chat (drawer on mobile, side panel on desktop) with unread badge
 - Quick emoji reactions that float up the screen for everyone, plus an emoji picker in chat
 - Rejoin anytime on the same device; move your seat to another device with a one-time transfer code
-- Away players: anyone can make a move for a player who has been inactive for 35 seconds
+- Away players: anyone can make a move for a player who has been inactive for 60 seconds
 - Works on phones and desktops
 
 ## Run locally

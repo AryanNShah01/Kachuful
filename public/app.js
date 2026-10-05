@@ -43,7 +43,7 @@
     session: null, view: null, lastV: '', lastPs: '', timer: null, failures: 0,
     hold: null, seenTrick: 0, seenReact: 0, seenChat: 0, unread: 0, chatOpen: false,
     sel: null, drawn: new Set(), busy: false, size: 6, peekTimer: null, chatRenderedId: -1,
-    xferTimer: null, trackOpen: true, titleBase: document.title,
+    xferTimer: null, lastChange: Date.now(), hiddenSince: 0, trackOpen: true, titleBase: document.title,
   };
 
   /* ---------------------------------------------------------------- api layer */
@@ -192,11 +192,20 @@
       S.failures = 0; setBanner(null);
       applyView(d);
     } catch (e) {
-      if (e.status === 401 || e.status === 404) return fatal(e.status === 404 ? 'That table has expired or doesn’t exist.' : e.message);
+      if (e.status === 401 || e.status === 404) return fatal(e.status === 404 ? 'That table was closed, has expired, or doesn’t exist.' : e.message);
       S.failures++;
       if (S.failures >= 2) setBanner('Reconnecting to the table…');
     }
-    schedule(document.hidden ? 4000 : S.failures ? Math.min(1200 * (S.failures + 1), 7000) : 1200);
+    schedule(pollDelay());
+  }
+
+  // Fast while the table is live; backs off when nothing changes or the tab is hidden.
+  // Any change, action or return to the tab snaps it back to fast.
+  function pollDelay() {
+    if (S.failures) return Math.min(1200 * (S.failures + 1), 7000);
+    if (document.hidden) return Date.now() - S.hiddenSince > 300000 ? 30000 : 10000;
+    const idle = Date.now() - S.lastChange;
+    return idle > 90000 ? 5000 : idle > 20000 ? 2500 : 1300;
   }
 
   function setBanner(msg) {
@@ -209,7 +218,9 @@
     if (!S.session) return null;
     try {
       const d = await api('/api/action', { method: 'POST', body: { code: S.session.code, pid: S.session.pid, token: S.session.token, ...body } });
-      applyView(d); schedule(1200);
+      if (d.closed) { toast('Table closed.'); clearSession(); S.session = null; S.view = null; showLanding(); return d; }
+      S.lastChange = Date.now();
+      applyView(d); schedule(1300);
       return d;
     } catch (e) {
       if (e.status === 401) { fatal(e.message); return null; }
@@ -222,6 +233,7 @@
   /* --------------------------------------------------------------- applyView */
   function applyView(d) {
     if (d.unchanged) return;
+    S.lastChange = Date.now();
     const first = S.view === null;
     const prev = S.view;
     S.view = d; S.lastV = d.v; S.lastPs = d.ps;
@@ -623,6 +635,7 @@
         <button class="btn ghost" data-xfer type="button">Move my seat to another device</button>
         <button class="btn ghost" data-share type="button">Share invite link</button>
         ${lobby ? '<button class="btn danger" data-leave type="button">Leave this table</button>' : '<button class="btn ghost" data-home type="button">Back to home (keep my seat)</button>'}
+        ${v && v.me && v.hostId === v.me.id ? '<button class="btn danger" data-closeroom type="button">Close table for everyone</button>' : ''}
         <button class="btn ghost" data-closemodal type="button">Close</button>
       </div></div>`);
   }
@@ -728,6 +741,10 @@
       if ('share' in d) return shareInvite();
       if ('xfer' in d) return openTransfer();
       if (d.copyx) return copyText(d.copyx, 'Transfer code copied');
+      if ('closeroom' in d) {
+        if (!window.confirm('Close this table for everyone? The room and its game will be deleted.')) return;
+        closeModal(); await act({ type: 'close' }); return;
+      }
       if ('home' in d) { closeModal(); return showLanding(); }
       if ('leave' in d) {
         closeModal();
@@ -764,7 +781,8 @@
       else closeEmoji();
     });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) { document.title = S.titleBase; if (S.session) schedule(50); }
+      if (document.hidden) S.hiddenSince = Date.now();
+      if (!document.hidden) { document.title = S.titleBase; S.lastChange = Date.now(); if (S.session) schedule(50); }
     });
     window.addEventListener('popstate', () => { if (location.pathname === '/' && S.session) showLanding(); });
     let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.view) render(); }, 120); });

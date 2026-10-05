@@ -3,7 +3,7 @@ import { viewFor, findByToken, touch, presenceSig } from '../lib/room.js';
 import { loadRoom, withRoom, normalizeCode } from '../lib/store.js';
 import { GameError } from '../lib/engine.js';
 
-const TOUCH_EVERY_MS = 12_000;
+const TOUCH_EVERY_MS = 25_000;
 
 // Polled by every client. Cheap when nothing changed: one read, tiny response.
 export default route('GET', async ({ query }) => {

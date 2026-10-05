@@ -158,7 +158,7 @@ for (let players = 2; players <= 8; players++) {
   const other = room.players.find((p) => p.id !== cur.id);
   other.lastSeen = now; cur.lastSeen = now;
   assert.throws(() => autoplayFor(room, other.id, cur.id, now), GameError); // still here
-  cur.lastSeen = now - 60_000;
+  cur.lastSeen = now - 70_000;
   autoplayFor(room, other.id, cur.id, now);
   assert.ok(room.bids[cur.id] !== undefined);
   // drive entire rest of the game by autoplay only
