@@ -172,4 +172,47 @@ for (let players = 2; players <= 8; players++) {
   assert.equal(room.phase, 'finished');
 }
 
+// ---- host removes players mid-game ----
+{
+  const { kickMidGame } = await import('../lib/room.js');
+  for (const stopAt of ['bidding', 'playing', 'roundEnd']) {
+    for (let t = 0; t < 20; t++) {
+      const { room, host } = newRoom('KICK1', 'P0', { maxPlayers: 5, roundStyle: 'down' });
+      for (let i = 1; i < 5; i++) addPlayer(room, 'P' + i);
+      startGame(room, host.id);
+      const now = Date.now();
+      // advance to the requested phase
+      let g = 0;
+      while (room.phase !== stopAt && g++ < 500) {
+        if (room.phase === 'roundEnd') { nextRound(room, host.id); continue; }
+        autoplayFor(room, host.id, room.players[room.turnSeat].id, now + 1e6);
+        if (stopAt === 'playing' && room.phase === 'playing' && room.trick.length === 2) break;
+      }
+      const victim = room.players[1 + Math.floor(Math.random() * 4)];
+      assert.throws(() => kickMidGame(room, victim.id, host.id), GameError); // host only
+      assert.throws(() => kickMidGame(room, host.id, host.id), GameError);
+      const cardsBefore = room.cards;
+      kickMidGame(room, host.id, victim.id);
+      assert.equal(room.players.length, 4);
+      assert.ok(!room.players.some((p) => p.id === victim.id));
+      room.players.forEach((p, i) => assert.equal(p.seat, i));
+      if (stopAt !== 'roundEnd') {
+        assert.equal(room.phase, 'bidding');
+        assert.equal(room.cards, cardsBefore);
+        for (const p of room.players) assert.equal(room.hands[p.id].length, cardsBefore);
+        assert.equal(Object.keys(room.hands).length, 4);
+      } else assert.equal(room.phase, 'roundEnd');
+      let guard2 = 0;
+      while (room.phase !== 'finished' && guard2++ < 5000) {
+        if (room.phase === 'roundEnd') { nextRound(room, host.id); continue; }
+        autoplayFor(room, host.id, room.players[room.turnSeat].id, now + 1e6);
+      }
+      assert.equal(room.phase, 'finished');
+      viewFor(room, host.id); // view still builds with kicked player in history
+    }
+  }
+  const { room, host } = newRoom('KICK2', 'P0'); addPlayer(room, 'P1'); startGame(room, host.id);
+  assert.throws(() => kickMidGame(room, host.id, room.players[1].id), GameError); // would leave 1 player
+}
+
 console.log(`OK: ${games} full games, ${rounds} rounds, ${tricks} tricks, all invariants held (2-8 players, all styles).`);

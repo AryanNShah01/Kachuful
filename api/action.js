@@ -1,7 +1,7 @@
 import { route } from '../lib/http.js';
 import {
   findByToken, touch, startGame, placeBid, playCard, nextRound, playAgain,
-  autoplayFor, addChat, addReaction, updateSettings, removePlayer, closeRoom, viewFor,
+  autoplayFor, addChat, addReaction, updateSettings, removePlayer, closeRoom, kickMidGame, viewFor,
 } from '../lib/room.js';
 import { withRoom, normalizeCode } from '../lib/store.js';
 import { GameError } from '../lib/engine.js';
@@ -29,7 +29,10 @@ export default route('POST', async ({ body }) => {
       case 'settings': updateSettings(room, pid, body.settings || {}); break;
       case 'leave': removePlayer(room, pid, pid, now); break;
       case 'close': closeRoom(room, pid); return { closed: true };
-      case 'kick': removePlayer(room, pid, String(body.target), now); break;
+      case 'kick':
+        if (room.phase === 'lobby') removePlayer(room, pid, String(body.target), now);
+        else kickMidGame(room, pid, String(body.target), now);
+        break;
       default: throw new GameError('Unknown action.');
     }
     // Return the fresh view so the acting client updates instantly.

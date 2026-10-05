@@ -410,3 +410,15 @@ html, body { overflow-x: hidden; }
 .tcount { margin-right: 8px; } .tnums .tcount:nth-child(2) { margin-right: 0; }
 .resume { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(8px); background: rgba(8, 56, 45, .92); margin-bottom: 14px; }
 @media (max-width: 760px) { .tcount { margin-right: 0; } .tnums { flex-wrap: wrap; gap: 2px 10px; } .handtools { gap: 4px; } .handtools button { padding: 4px 9px; } }
+
+/* ---------- hand sort control, kick list ---------- */
+.handtools { gap: 0; }
+.sortseg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 14px; background: rgba(0, 0, 0, .3); border: 1px solid var(--line); width: min(100%, 380px); }
+.handtools .sortseg button { border: 0; border-radius: 11px; background: transparent; padding: 7px 4px; min-height: 36px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: background .15s, color .15s; }
+.handtools .sortseg button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.handtools .sortseg button[aria-pressed="true"] { background: linear-gradient(180deg, #f0cc7a, var(--brass)); color: #2a1e08; box-shadow: 0 1px 0 var(--brass-d); }
+.kicklist { display: grid; gap: 8px; }
+.kickrow { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .22); }
+.kickrow .grow { flex: 1; min-width: 0; }
+.kickrow .sub { margin: 0; font-size: 12px; }
+@media (max-width: 760px) { .handtools .sortseg button { font-size: 12px; padding: 7px 2px; } }

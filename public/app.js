@@ -531,7 +531,7 @@
     el.classList.toggle('hidden', !show);
     if (!show) return;
     const opt = (k, label) => `<button type="button" data-sort="${k}" aria-pressed="${S.handSort === k}">${label}</button>`;
-    el.innerHTML = `<span>Sort</span>${opt('suit', 'Suit')}${opt('trump', 'Trump first')}${opt('high', 'High → low')}${opt('low', 'Low → high')}`;
+    el.innerHTML = `<div class="sortseg" role="group" aria-label="Sort your hand">${opt('suit', '♠♥ Suit')}${opt('trump', '★ Trump')}${opt('high', 'A → 2')}${opt('low', '2 → A')}</div>`;
   }
 
   function renderHand(v, hold) {
@@ -655,10 +655,21 @@
       <div style="display:grid;gap:10px">
         <button class="btn ghost" data-xfer type="button">Move my seat to another device</button>
         <button class="btn ghost" data-share type="button">Share invite link</button>
+        ${!lobby && v && v.me && v.hostId === v.me.id && v.phase !== 'finished' && v.players.length > 2 ? '<button class="btn ghost" data-kickmenu type="button">Remove a player…</button>' : ''}
         ${lobby ? '<button class="btn danger" data-leave type="button">Leave this table</button>' : '<button class="btn ghost" data-home type="button">Back to home (keep my seat)</button>'}
         ${v && v.me && v.hostId === v.me.id ? '<button class="btn danger" data-closeroom type="button">Close table for everyone</button>' : ''}
         <button class="btn ghost" data-closemodal type="button">Close</button>
       </div></div>`);
+  }
+
+  function openKickMenu() {
+    const v = S.view; if (!v) return;
+    const rows = v.players.filter((p) => !v.me || p.id !== v.me.id).map((p) =>
+      `<div class="kickrow"><div class="avatar" style="background:${avatarColor(p.seat)}">${esc(initial(p.name))}</div>
+        <div class="grow"><strong>${esc(p.name)}</strong><div class="sub">${p.away ? 'Looks away' : 'Active'}</div></div>
+        <button class="btn danger small" data-kickmid="${esc(p.id)}" type="button">Remove</button></div>`).join('');
+    openModal(`<div class="sheet"><h2>Remove a player</h2><p class="sub">They’re taken out of the game and the current round is dealt again for everyone left. Scores so far are kept.</p>
+      <div class="kicklist">${rows}</div><div class="sheet-actions"><button class="btn ghost" data-closemodal type="button">Cancel</button></div></div>`);
   }
 
   async function openTransfer() {
@@ -763,6 +774,12 @@
       if ('share' in d) return shareInvite();
       if ('xfer' in d) return openTransfer();
       if (d.copyx) return copyText(d.copyx, 'Transfer code copied');
+      if ('kickmenu' in d) return openKickMenu();
+      if (d.kickmid) {
+        const p = S.view.players.find((x) => x.id === d.kickmid);
+        if (!p || !window.confirm(`Remove ${p.name} from the game? The current round will be dealt again.`)) return;
+        closeModal(); await act({ type: 'kick', target: d.kickmid }); return;
+      }
       if ('closeroom' in d) {
         if (!window.confirm('Close this table for everyone? The room and its game will be deleted.')) return;
         closeModal(); await act({ type: 'close' }); return;
