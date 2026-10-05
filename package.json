@@ -1,0 +1,14 @@
+{
+  "name": "kachuful",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time multiplayer Kachuful (Judgement / Oh Hell) for 2-8 players, with chat and emoji reactions.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node dev-server.js",
+    "start": "node dev-server.js",
+    "simulate": "node scripts/simulate.js",
+    "e2e": "node scripts/e2e.js"
+  }
+}

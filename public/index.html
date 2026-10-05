@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kachuful — Play with friends</title>
+  <meta name="description" content="Create a private Kachuful table, invite friends with a room code, and play together in real time. 2–8 players, chat and emoji reactions included.">
+  <meta name="theme-color" content="#0b5b49">
+  <meta property="og:title" content="Kachuful — Play with friends">
+  <meta property="og:description" content="Create a private Kachuful table and play the Gujarati trick-taking game with friends.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b5b49'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='%23e0b85c'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400..800,0..100&family=Instrument+Sans:wght@400..700&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to game</a>
+
+  <!-- ============ LANDING ============ -->
+  <div id="landing" class="view">
+    <div class="landing-inner">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="kicker"><span class="suit-dot">♠</span> The Gujarati trick-taking game</p>
+          <h1>Kachuful</h1>
+          <p class="lede">Call your bid. Take your tricks. Your table is one code away, whether everyone is across the room or across the country.</p>
+          <ul class="chips" aria-label="Highlights">
+            <li>2–8 players</li><li>No signup</li><li>Chat and reactions</li><li>Rejoin anytime</li>
+          </ul>
+          <button class="btn ghost" id="openRules" type="button">How to play</button>
+        </div>
+        <div class="fan" aria-hidden="true">
+          <div class="pcard red c1"><b>2</b><i>♦</i><u>♦</u></div>
+          <div class="pcard c2"><b>A</b><i>♠</i><u>♠</u></div>
+          <div class="pcard red c3"><b>K</b><i>♥</i><u>♥</u></div>
+        </div>
+      </header>
+
+      <main id="main" class="join-area">
+        <div id="resume" class="resume hidden"></div>
+
+        <h2>Take a seat</h2>
+        <label class="field">
+          <span>Player name</span>
+          <input id="name" type="text" maxlength="16" autocomplete="nickname" placeholder="What should we call you?" spellcheck="false">
+        </label>
+        <p class="hint">Use the same name whether you join a friend or host the room.</p>
+
+        <div class="panels">
+          <form class="panel" id="joinForm">
+            <h3>Join a room</h3>
+            <p>Enter the code your host shared.</p>
+            <label class="field">
+              <span>Room code</span>
+              <input id="code" type="text" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCDE" class="code-input">
+            </label>
+            <button class="btn primary" type="submit">Join room</button>
+          </form>
+
+          <form class="panel" id="createForm">
+            <h3>Create a room</h3>
+            <p>Open a private table, then send the room code to your group.</p>
+            <div class="field">
+              <span id="sizeLabel">Seats at the table</span>
+              <div class="stepper" role="group" aria-labelledby="sizeLabel">
+                <button type="button" id="sizeDown" aria-label="Fewer seats">−</button>
+                <output id="sizeOut" aria-live="polite">6</output>
+                <button type="button" id="sizeUp" aria-label="More seats">+</button>
+              </div>
+            </div>
+            <button class="btn primary" type="submit">Create room</button>
+          </form>
+        </div>
+
+        <form class="transfer" id="transferForm">
+          <div>
+            <h3>Switching from another device?</h3>
+            <p>Move your current seat with its one-time transfer code.</p>
+          </div>
+          <label class="field inline">
+            <span class="sr">Transfer code</span>
+            <input id="xfer" type="text" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Transfer code" class="code-input small">
+          </label>
+          <button class="btn ghost" type="submit">Use transfer code</button>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <!-- ============ ROOM ============ -->
+  <div id="room" class="view hidden">
+    <div class="room-shell">
+      <section class="stage">
+        <header class="topbar">
+          <button class="brand" id="homeBtn" type="button" aria-label="Back to home"><span>♠</span> Kachuful</button>
+          <button class="roomchip" id="copyCode" type="button" title="Copy room code"><span class="lbl">Room</span><strong id="roomCode">-----</strong></button>
+          <div class="roundinfo" id="roundInfo"></div>
+          <div class="tools">
+            <button class="tool" id="btnScores" type="button" title="Scoreboard" aria-label="Scoreboard">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
+            </button>
+            <button class="tool" id="btnRules" type="button" title="How to play" aria-label="How to play">?</button>
+            <button class="tool chat-toggle" id="btnChat" type="button" title="Chat" aria-label="Open chat">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+              <span class="badge hidden" id="chatBadge">0</span>
+            </button>
+            <button class="tool" id="btnMenu" type="button" title="More" aria-label="More options">⋯</button>
+          </div>
+        </header>
+
+        <div id="banner" class="banner hidden" role="status"></div>
+
+        <div id="lobbyView" class="lobby hidden"></div>
+
+        <div id="gameView" class="game hidden">
+          <div class="tablewrap">
+            <div class="table" id="table"></div>
+          </div>
+          <div id="status" class="status" role="status" aria-live="polite"></div>
+          <div id="actions" class="actions"></div>
+          <div id="hand" class="hand" aria-label="Your hand"></div>
+        </div>
+
+        <div class="reactbar" id="reactBar" aria-label="Quick reactions"></div>
+        <div id="chatPeek" class="chat-peek hidden"></div>
+      </section>
+
+      <aside id="chat" class="chat" aria-label="Table chat">
+        <div class="chat-head">
+          <h2>Table chat</h2>
+          <button class="tool" id="chatClose" type="button" aria-label="Close chat">✕</button>
+        </div>
+        <ol id="chatList" class="chat-list"></ol>
+        <form id="chatForm" class="chat-form" autocomplete="off">
+          <div id="emojiPop" class="emoji-pop hidden" role="listbox" aria-label="Emoji"></div>
+          <button type="button" id="emojiBtn" class="emoji-btn" aria-label="Insert emoji" aria-expanded="false">😊</button>
+          <input id="chatInput" type="text" maxlength="300" placeholder="Say something to the table" aria-label="Message">
+          <button class="btn primary send" type="submit">Send</button>
+        </form>
+      </aside>
+    </div>
+  </div>
+
+  <div id="overlay" class="overlay hidden"></div>
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true"></div>
+  <div id="floaters" class="floaters" aria-hidden="true"></div>
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
