@@ -45,7 +45,7 @@ for (let players = 2; players <= 8; players++) {
 
         while (room.phase !== 'finished') {
           assert.ok(++guard < 20000, 'game did not terminate');
-          if (room.phase === 'roundEnd') { nextRound(room, pick(room.players).id); continue; }
+          if (room.phase === 'roundEnd') { nextRound(room, room.hostId); continue; }
           const cur = room.players[room.turnSeat];
           const view = viewFor(room, cur.id);
 

@@ -43,7 +43,7 @@
     session: null, view: null, lastV: '', lastPs: '', timer: null, failures: 0,
     hold: null, seenTrick: 0, seenReact: 0, seenChat: 0, unread: 0, chatOpen: false,
     sel: null, drawn: new Set(), busy: false, size: 6, peekTimer: null, chatRenderedId: -1,
-    xferTimer: null, lastChange: Date.now(), hiddenSince: 0, trackOpen: true, titleBase: document.title,
+    xferTimer: null, handSort: store.get('kachuful.sort') || 'suit', lastChange: Date.now(), hiddenSince: 0, trackOpen: true, titleBase: document.title,
   };
 
   /* ---------------------------------------------------------------- api layer */
@@ -98,8 +98,8 @@
     const box = $('#resume'); const s = loadSession();
     if (!s) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
-    box.innerHTML = `<div>You have a seat at table <strong>${esc(s.code)}</strong>${s.name ? ` as ${esc(s.name)}` : ''}.</div>
-      <div style="display:flex;gap:8px"><button class="btn primary small" id="resumeBtn" type="button">Resume game</button>
+    box.innerHTML = `<div>You’re still seated at table <strong>${esc(s.code)}</strong>${s.name ? ` as ${esc(s.name)}` : ''}. Rejoin to carry on playing.</div>
+      <div style="display:flex;gap:8px"><button class="btn primary small" id="resumeBtn" type="button">Rejoin game</button>
       <button class="btn ghost small" id="forgetBtn" type="button">Forget seat</button></div>`;
     $('#resumeBtn').onclick = () => enterRoom(s);
     $('#forgetBtn').onclick = () => { clearSession(); renderResume(); };
@@ -394,7 +394,7 @@
       const key = `${v.round.index}:t:${pl.card}`;
       const isNew = !S.drawn.has(key); S.drawn.add(key);
       const rot = ((p.seat * 37) % 15) - 7;
-      h += `<div class="slot" style="left:${g.tx}%;top:${g.ty}%;transform:translate(-50%,-50%) rotate(${rot}deg)">${cardHtml(pl.card, `sm ${isNew && !hold ? 'fresh' : ''} ${winnerPid === pl.pid ? 'winner' : ''}`)}</div>`;
+      h += `<div class="slot" style="left:${g.tx}%;top:${g.ty}%;transform:translate(-50%,-50%) rotate(${rot}deg)">${cardHtml(pl.card, `${suitOf(pl.card) === trump ? 'trump' : ''} sm ${isNew && !hold ? 'fresh' : ''} ${winnerPid === pl.pid ? 'winner' : ''}`)}</div>`;
     }
     if (hold) {
       const w = bySeat[winnerPid];
@@ -414,7 +414,7 @@
           ${p.away ? '<span class="tag zz">away</span>' : ''}
         </div>
         <div class="nm">${esc(p.name)}${isMe ? ' (you)' : ''}</div>
-        <div class="st" title="Tricks won out of bid"><b>${p.won}</b>/<b>${bidTxt}</b> tricks</div>
+        <div class="st" title="Bid and tricks won">Bid <b>${bidTxt}</b> · Won <b>${p.won}</b></div>
         <div class="st pts">${p.score} pts</div>
       </div>`;
     }
@@ -453,7 +453,7 @@
         <div class="avatar" style="background:${avatarColor(p.seat)}">${esc(initial(p.name))}</div>
         <div class="tmain"><div class="tname">${esc(p.name)}${isMe ? ' (you)' : ''}</div>
           <div class="tbar"><i style="width:${pct}%"></i></div></div>
-        <div class="tnums"><b>${p.won}</b>/<b>${p.bid === null ? '–' : p.bid}</b><span class="tlabel">${label}</span></div>
+        <div class="tnums"><span class="tcount">Bid <b>${p.bid === null ? '–' : p.bid}</b></span><span class="tcount">Won <b>${p.won}</b></span><span class="tlabel">${label}</span></div>
       </li>`;
     }).join('');
     const head = `<div class="thead"><h3>Live bids</h3><span class="tsum">${inPlay ? `Tricks played ${played}/${cards}` : 'Round over'}</span>
@@ -515,11 +515,32 @@
     if (p.away) container.innerHTML = `<button class="btn ghost small" data-autoplay="${esc(p.id)}" type="button">${esc(p.name)} looks away. Play a move for them</button>`;
   }
 
+  function sortHand(hand, mode, trump) {
+    const order = HAND_SUIT_ORDER.slice();
+    if (mode === 'trump' && trump) order.sort((a, b) => (b === trump) - (a === trump));
+    const cmpSuit = (a, b) => order.indexOf(suitOf(a)) - order.indexOf(suitOf(b)) || rankVal(b) - rankVal(a);
+    const out = hand.slice();
+    if (mode === 'high') return out.sort((a, b) => rankVal(b) - rankVal(a) || cmpSuit(a, b));
+    if (mode === 'low') return out.sort((a, b) => rankVal(a) - rankVal(b) || cmpSuit(a, b));
+    return out.sort(cmpSuit);
+  }
+
+  function renderHandTools(v) {
+    const el = $('#handTools');
+    const show = (v.phase === 'bidding' || v.phase === 'playing') && v.hand.length > 1;
+    el.classList.toggle('hidden', !show);
+    if (!show) return;
+    const opt = (k, label) => `<button type="button" data-sort="${k}" aria-pressed="${S.handSort === k}">${label}</button>`;
+    el.innerHTML = `<span>Sort</span>${opt('suit', 'Suit')}${opt('trump', 'Trump first')}${opt('high', 'High → low')}${opt('low', 'Low → high')}`;
+  }
+
   function renderHand(v, hold) {
     const el = $('#hand');
     const myTurn = isMyTurn(v);
     const playing = v.phase === 'playing';
-    const cards = v.hand.slice().sort((a, b) => HAND_SUIT_ORDER.indexOf(suitOf(a)) - HAND_SUIT_ORDER.indexOf(suitOf(b)) || rankVal(b) - rankVal(a));
+    const trump = v.round ? v.round.trump : null;
+    renderHandTools(v);
+    const cards = sortHand(v.hand, S.handSort, trump);
     if (S.sel && !cards.includes(S.sel)) S.sel = null;
     if (!cards.length) { el.innerHTML = v.phase === 'bidding' || v.phase === 'playing' ? '<div class="empty-hand">No cards left in your hand.</div>' : ''; return; }
     el.className = 'hand' + (myTurn ? ' mineturn' : '');
@@ -528,7 +549,7 @@
       const isNew = !S.drawn.has(key); S.drawn.add(key);
       const legal = myTurn && playing && !hold ? v.legal.includes(c) : false;
       const dim = myTurn && playing && !legal;
-      return cardHtml(c, `${isNew ? 'fresh' : ''} ${legal ? 'ok' : ''} ${dim ? 'dim' : ''} ${S.sel === c ? 'picked' : ''}`, `data-card="${esc(c)}" style="--i:${i}"`, 'button');
+      return cardHtml(c, `${suitOf(c) === trump ? 'trump' : ''} ${isNew ? 'fresh' : ''} ${legal ? 'ok' : ''} ${dim ? 'dim' : ''} ${S.sel === c ? 'picked' : ''}`, `data-card="${esc(c)}" style="--i:${i}"`, 'button');
     }).join('');
     fitHand(el, cards.length);
   }
@@ -563,7 +584,7 @@
       html = `<div class="sheet" role="dialog" aria-label="Round results">
         <h2>Round ${last.round + 1} complete</h2><p class="sub">${last.cards} card${last.cards > 1 ? 's' : ''} each, ${SUIT_NAME[last.trump]} was trump.</p>
         <div class="tablescroll"><table class="results"><thead><tr><th>Player</th><th>Bid</th><th>Won</th><th>Points</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div>
-        <div class="sheet-actions"><button class="btn ghost" data-scores type="button">Full scoreboard</button><button class="btn primary" data-next type="button">Deal round ${last.round + 2}</button></div></div>`;
+        <div class="sheet-actions"><button class="btn ghost" data-scores type="button">Full scoreboard</button>${isHost ? `<button class="btn primary" data-next type="button">Deal round ${last.round + 2}</button>` : '<span class="waiting" style="align-self:center">Waiting for the host to deal…</span>'}</div></div>`;
     } else {
       const sorted = v.players.slice().sort((a, b) => b.score - a.score);
       const top = sorted[0].score;
@@ -610,7 +631,7 @@
       rows += `<tr><td>Round ${v.round.index + 1}<small>in play</small></td>${cells}</tr>`;
     }
     const foot = v.players.map((p) => `<td>${p.score}</td>`).join('');
-    openModal(`<div class="sheet wide"><h2>Scoreboard</h2><p class="sub">Each cell shows points, then tricks won out of bid.</p>
+    openModal(`<div class="sheet wide"><h2>Scoreboard</h2><p class="sub">Each cell shows points, then tricks won / bid.</p>
       <div class="tablescroll"><table class="results sbgrid"><thead><tr><th>Round</th>${head}</tr></thead><tbody>${rows || `<tr><td colspan="${v.players.length + 1}" class="pts zero">No rounds finished yet.</td></tr>`}</tbody><tfoot><tr><td>Total</td>${foot}</tr></tfoot></table></div>
       <div class="sheet-actions"><button class="btn ghost" data-closemodal type="button">Close</button></div></div>`);
   }
@@ -722,6 +743,7 @@
       if (!t.closest('#emojiPop') && t.id !== 'emojiBtn') closeEmoji();
 
       if ('closemodal' in d) return closeModal();
+      if (d.sort) { S.handSort = d.sort; store.set('kachuful.sort', d.sort); return render(); }
       if ('tracktoggle' in d) { S.trackOpen = !S.trackOpen; return renderTracker(S.view); }
       if (d.card) return onCard(d.card);
       if (d.bid !== undefined) { if (S.busy) return; S.busy = true; await act({ type: 'bid', bid: Number(d.bid) }); S.busy = false; return; }

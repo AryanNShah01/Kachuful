@@ -116,7 +116,9 @@ try {
     const probe = (await bots[0].state()).data;
     if (probe.phase === 'finished') break;
     if (probe.phase === 'roundEnd') {
-      assert.equal((await bots[3].act({ type: 'next' })).status, 200);
+      assert.equal((await bots[3].act({ type: 'next' })).status, 403); // host only
+      assert.equal((await bots[0].act({ type: 'next' })).status, 200);
+      assert.equal((await bots[0].act({ type: 'next' })).status, 200); // double tap is harmless
       continue;
     }
     const seat = probe.turnSeat;
