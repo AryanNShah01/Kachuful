@@ -293,6 +293,7 @@
     $('#gameView').classList.toggle('hidden', lobby);
     $('#homeBtn').innerHTML = '<span>♠</span> ' + (v.game === 'poker' ? 'Poker' : 'Kachuful');
     $('#table').classList.toggle('pk', v.game === 'poker');
+    $('#btnRanks').classList.toggle('hidden', v.game !== 'poker');
     $('#gameView').classList.toggle('pkgame', v.game === 'poker');
     renderRoundInfo(v);
     if (lobby) renderLobby(v); else if (v.game === 'poker') window.KF.poker.renderGame(v); else renderGame(v);
@@ -306,8 +307,8 @@
     if (v.game === 'poker' && v.phase !== 'lobby') { window.KF.poker.renderRoundInfo(v, el); return; }
     if (!v.round) { el.innerHTML = `<span>${v.players.length} of ${v.settings.maxPlayers} seated</span>`; return; }
     const t = v.round.trump;
-    el.innerHTML = `<span>Round ${v.round.index + 1} of ${v.round.total}</span><span>${v.round.cards} card${v.round.cards > 1 ? 's' : ''} each</span>
-      <span class="trump ${isRed(t) ? 'red' : ''}" title="Trump suit"><b>${SUIT[t]}</b> ${SUIT_NAME[t]} trump</span>`;
+    el.innerHTML = `<span>Round ${v.round.index + 1}<span class="dsk"> of ${v.round.total}</span><span class="mob">/${v.round.total}</span></span><span>${v.round.cards}<span class="dsk"> card${v.round.cards > 1 ? 's' : ''} each</span><span class="mob"> cards</span></span>
+      <span class="trump ${isRed(t) ? 'red' : ''}" title="Trump suit"><b>${SUIT[t]}</b> ${SUIT_NAME[t]}<span class="dsk"> trump</span></span>`;
   }
 
   /* -------- lobby */
@@ -460,6 +461,7 @@
     const total = v.players.reduce((a, p) => a + (p.bid ?? 0), 0);
     const sum = !allBid ? `Bids so far ${total} · ${cards} tricks`
       : `Bids ${total} · ${cards} tricks · ${total > cards ? 'over by ' + (total - cards) : 'under by ' + (cards - total)}`;
+    const canKick = !!v.me && v.hostId === v.me.id && v.phase !== 'finished' && v.players.length > 2;
     const rows = v.players.map((p) => {
       const isMe = v.me && p.id === v.me.id;
       let cls = 'wait', label;
@@ -474,7 +476,7 @@
       const pct = p.bid ? Math.min(100, Math.round((p.won / p.bid) * 100)) : p.bid === 0 ? 100 : 0;
       return `<li class="trow ${cls} ${isMe ? 'me' : ''}">
         <div class="avatar" style="background:${avatarColor(p.seat)}">${esc(initial(p.name))}</div>
-        <div class="tmain"><div class="tname">${esc(p.name)}${isMe ? ' (you)' : ''}</div>
+        <div class="tmain"><div class="tname"><span>${esc(p.name)}${isMe ? ' (you)' : ''}</span>${canKick && !isMe ? `<button type="button" class="tkick" data-kickmid="${esc(p.id)}" aria-label="Remove ${esc(p.name)} from the game" title="Remove player">✕</button>` : ''}</div>
           <div class="tbar"><i style="width:${pct}%"></i></div></div>
         <div class="tnums"><span class="tcount">Bid <b>${p.bid === null ? '–' : p.bid}</b></span><span class="tcount">Won <b>${p.won}</b></span><span class="tlabel">${label}</span></div>
       </li>`;
@@ -601,13 +603,18 @@
     const isHost = v.me && v.hostId === v.me.id;
     let html;
     if (v.phase === 'roundEnd') {
+      const topPts = Math.max(...last.results.map((r) => r.pts));
       const rows = last.results.map((r) => {
         const p = byId[r.pid]; if (!p) return '';
         const cls = r.pts > 0 ? 'good' : r.pts < 0 ? 'bad' : 'zero';
-        return `<tr class="${v.me && p.id === v.me.id ? 'me' : ''}"><td>${esc(p.name)}</td><td>${r.bid}</td><td>${r.won}</td><td class="pts ${cls}">${r.pts > 0 ? '+' : ''}${r.pts}</td><td><strong>${p.score}</strong></td></tr>`;
+        return `<tr class="${v.me && p.id === v.me.id ? 'me' : ''} ${r.pts > 0 && r.pts === topPts ? 'rw' : ''}"><td>${esc(p.name)}</td><td>${r.bid}</td><td>${r.won}</td><td class="pts ${cls}">${r.pts > 0 ? '+' : ''}${r.pts}</td><td><strong>${p.score}</strong></td></tr>`;
       }).join('');
+      const rw = topPts > 0 ? last.results.filter((r) => r.pts === topPts).map((r) => (byId[r.pid] || { name: '?' }).name) : [];
+      const winBanner = rw.length
+        ? `<div class="roundwin"><span class="rw-trophy">🏆</span><div><div class="rw-title">${rw.map(esc).join(' &amp; ')} ${rw.length > 1 ? 'win' : 'wins'} the round</div><div class="rw-sub">+${topPts} points${last.results.filter((r) => r.bid === r.won).length > 1 ? '' : ' · only player to hit the bid'}</div></div></div>`
+        : `<div class="roundwin none"><span class="rw-trophy">😬</span><div><div class="rw-title">Nobody hit their bid</div><div class="rw-sub">No points this round</div></div></div>`;
       html = `<div class="sheet" role="dialog" aria-label="Round results">
-        <h2>Round ${last.round + 1} complete</h2><p class="sub">${last.cards} card${last.cards > 1 ? 's' : ''} each, ${SUIT_NAME[last.trump]} was trump.</p>
+        <h2>Round ${last.round + 1} complete</h2><p class="sub">${last.cards} card${last.cards > 1 ? 's' : ''} each, ${SUIT_NAME[last.trump]} was trump.</p>${winBanner}
         <div class="tablescroll"><table class="results"><thead><tr><th>Player</th><th>Bid</th><th>Won</th><th>Points</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div>
         <div class="sheet-actions"><button class="btn ghost" data-scores type="button">Full scoreboard</button>${isHost ? `<button class="btn primary" data-next type="button">Deal round ${last.round + 2}</button>` : '<span class="waiting" style="align-self:center">Waiting for the host to deal…</span>'}</div></div>`;
     } else {
@@ -683,6 +690,8 @@
       <div style="display:grid;gap:10px">
         <button class="btn ghost" data-xfer type="button">Move my seat to another device</button>
         <button class="btn ghost" data-share type="button">Share invite link</button>
+        ${v && v.game === 'poker' && v.me && v.hostId === v.me.id && ['betting', 'handEnd'].includes(v.phase) && v.players.some((p) => p.out && !p.kicked) ? '<button class="btn ghost" data-refillmenu type="button">Refill a player…</button>' : ''}
+        ${!lobby && v && v.game === 'poker' ? '<button class="btn ghost" data-ranksmenu type="button">Poker hand rankings</button>' : ''}
         ${!lobby && v && v.me && v.hostId === v.me.id && v.phase !== 'finished' && v.players.length > 2 ? '<button class="btn ghost" data-kickmenu type="button">Remove a player…</button>' : ''}
         ${lobby ? '<button class="btn danger" data-leave type="button">Leave this table</button>' : '<button class="btn ghost" data-home type="button">Back to home (keep my seat)</button>'}
         ${v && v.me && v.hostId === v.me.id ? '<button class="btn danger" data-closeroom type="button">Close table for everyone</button>' : ''}
@@ -805,9 +814,12 @@
       if ('xfer' in d) return openTransfer();
       if (d.copyx) return copyText(d.copyx, 'Transfer code copied');
       if ('kickmenu' in d) return openKickMenu();
+      if ('refillmenu' in d) return window.KF.poker.openRefill();
+      if ('ranksmenu' in d) return window.KF.poker.openRanks();
       if (d.kickmid) {
         const p = S.view.players.find((x) => x.id === d.kickmid);
-        if (!p || !window.confirm(`Remove ${p.name} from the game? The current round will be dealt again.`)) return;
+        const warn = S.view.game === 'poker' ? `Remove ${p.name} from the game? They fold this hand and are out of the tournament.` : `Remove ${p.name} from the game? The current round will be dealt again.`;
+        if (!p || !window.confirm(warn)) return;
         closeModal(); await act({ type: 'kick', target: d.kickmid }); return;
       }
       if ('closeroom' in d) {
@@ -827,6 +839,7 @@
     $('#homeBtn').onclick = () => showLanding();
     $('#btnScores').onclick = openScores;
     $('#btnRules').onclick = () => openRules();
+    $('#btnRanks').onclick = () => window.KF.poker.openRanks();
     $('#btnMenu').onclick = openMenu;
     $('#btnChat').onclick = () => (S.chatOpen ? closeChat() : openChat());
     $('#chatClose').onclick = closeChat;

@@ -1,7 +1,7 @@
 // Poker checks: hand ranking, side pots, and many random full tournaments with chip conservation.
 import assert from 'node:assert/strict';
 import { bestHand, compareScores, buildPots, blindLevel, score5, pocketName } from '../lib/poker.js';
-import { newPokerRoom, startGame, act, nextHand, autoplayFor, kickPlayer, playAgain, pokerView, updatePokerSettings } from '../lib/pokerRoom.js';
+import { newPokerRoom, startGame, act, nextHand, autoplayFor, kickPlayer, playAgain, pokerView, updatePokerSettings, refillPlayer, placeOf } from '../lib/pokerRoom.js';
 import { addPlayer } from '../lib/room.js';
 import { GameError } from '../lib/engine.js';
 
@@ -162,13 +162,59 @@ for (let players = 2; players <= 8; players++) {
         const alive = room.players.filter((p) => !p.out);
         assert.equal(alive.length, 1);
         assert.equal(alive[0].chips, total);
-        assert.equal(alive[0].place, 1);
-        const places = room.players.map((p) => p.place).sort((a, b) => a - b);
+        assert.equal(placeOf(room, alive[0]), 1);
+        const places = room.players.map((p) => placeOf(room, p)).sort((a, b) => a - b);
         assert.deepEqual(places, Array.from({ length: players }, (_, i) => i + 1));
         tourneys++;
       }
     }
   }
+}
+
+
+// ---------- host refills a busted player ----------
+{
+  let done = 0;
+  for (let attempt = 0; attempt < 200 && done < 5; attempt++) {
+    const { room, host } = newPokerRoom('PKR', 'P0', { maxPlayers: 4, startingChips: 500 });
+    for (let i = 1; i < 4; i++) addPlayer(room, 'P' + i);
+    startGame(room, host.id);
+    let now = Date.now(), g = 0, added = 0, step = 0;
+    while (room.phase !== 'finished' && g++ < 30000) {
+      if (room.phase === 'handEnd') {
+        now = room.nextAt + 1;
+        const bust = room.players.find((p) => p.out && !p.refill && !p.kicked);
+        if (bust && step === 0) {
+          const nonHost = room.players.find((p) => p.id !== host.id);
+          assert.throws(() => refillPlayer(room, nonHost.id, bust.id, now), GameError); // host only
+          const alive = room.players.find((p) => !p.out);
+          assert.throws(() => refillPlayer(room, host.id, alive.id, now), GameError); // still has chips
+          refillPlayer(room, host.id, bust.id, now);
+          assert.equal(bust.out, false);
+          assert.equal(bust.chips, 500);
+          assert.throws(() => refillPlayer(room, host.id, bust.id, now), GameError); // no longer out
+          added += 500; step = 1;
+        }
+        nextHand(room, host.id, now);
+        if (step === 1 && room.phase === 'betting') {
+          // a second bust during betting is refilled at the next deal
+          const b2 = room.players.find((p) => p.out && !p.kicked);
+          if (b2 && !b2.refill) { refillPlayer(room, host.id, b2.id, now); assert.equal(b2.out, true); assert.equal(b2.refill, true); added += 500; step = 2; }
+        }
+        continue;
+      }
+      randomMove(room, now);
+    }
+    if (step >= 1) {
+      done++;
+      assert.equal(room.phase, 'finished');
+      const total = room.players.reduce((a, p) => a + p.chips, 0);
+      assert.ok(total <= 2000 + added, 'chips created');
+      const places = room.players.map((p) => placeOf(room, p)).sort((a, b) => a - b);
+      assert.deepEqual(places, [1, 2, 3, 4]);
+    }
+  }
+  assert.ok(done >= 3, 'refill scenario was not exercised');
 }
 
 // ---------- kicks and away players ----------

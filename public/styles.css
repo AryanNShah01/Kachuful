@@ -506,3 +506,58 @@ html, body { overflow-x: hidden; }
 }
 
 .pkgame .status { order: 1; } .pkgame .handtools { order: 2; } .pkgame .hand { order: 3; } .pkgame .actions { order: 4; } .pkgame .tracker { order: 6; }
+
+/* ---------- round winner, hand ranks, host controls ---------- */
+.roundwin { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(180deg, rgba(227, 187, 98, .28), rgba(227, 187, 98, .12)); box-shadow: inset 0 0 0 2px var(--brass); }
+.roundwin.none { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--line); }
+.rw-trophy { font-size: 34px; line-height: 1; }
+.rw-title { font-family: var(--display); font-size: 21px; line-height: 1.15; color: var(--ivory); }
+.rw-sub { font-size: 14px; color: var(--brass); }
+.results tr.rw td { background: rgba(227, 187, 98, .14); }
+.tname { display: flex; align-items: center; gap: 6px; }
+.tname span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tkick { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 1px solid rgba(255, 140, 130, .45); background: transparent; color: #ffb4ab; font-size: 12px; line-height: 1; padding: 0; display: grid; place-items: center; }
+.tkick:hover { background: rgba(255, 140, 130, .15); }
+.tkick.refill { width: auto; padding: 0 8px; height: 24px; font-size: 11px; font-weight: 700; border-color: rgba(227, 187, 98, .6); color: var(--brass); }
+.pkwinner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(180deg, rgba(227, 187, 98, .28), rgba(227, 187, 98, .1)); box-shadow: inset 0 0 0 2px var(--brass); text-align: left; }
+.pktrophy { font-size: 30px; line-height: 1; }
+.pkwtext { min-width: 0; }
+.pkwname { font-family: var(--display); font-size: 20px; line-height: 1.15; color: var(--ivory); }
+.pkwname b { color: var(--brass); }
+.pkwhand { font-size: 14px; color: var(--brass); font-weight: 600; }
+.pkpot.win { border-color: var(--ok); box-shadow: 0 0 0 2px rgba(127, 224, 166, .25); }
+.pkpot.win b { color: var(--ok); }
+.card.pkwincard { box-shadow: 0 0 0 3px var(--ok), 0 0 18px 3px rgba(127, 224, 166, .55), 0 6px 14px rgba(0, 0, 0, .35); z-index: 3; }
+.card.pkdimcard { filter: brightness(.6) saturate(.7); }
+.mini.hl { box-shadow: 0 0 0 2px var(--ok), 0 2px 4px rgba(0, 0, 0, .35); }
+.pkshow.w { background: rgba(127, 224, 166, .12); }
+.pkbust { display: grid; gap: 6px; }
+.pkbustrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 140, 130, .1); font-size: 14px; text-align: left; }
+.rankrows { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.rankrows li { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px; background: rgba(0, 0, 0, .22); }
+.rankrows .rk { font-family: var(--display); font-weight: 700; color: var(--brass); text-align: center; }
+.rankrows .rkmain { min-width: 0; display: grid; }
+.rankrows small { color: var(--muted); font-size: 12px; line-height: 1.25; }
+@media (max-width: 760px) {
+  .rankrows li { grid-template-columns: 22px 1fr; } .rankrows .pkcards { grid-column: 2; }
+  .rw-title { font-size: 19px; } .pkwname { font-size: 18px; }
+}
+
+/* ---------- layout fixes ---------- */
+.seats { list-style: none; margin: 0; padding: 0; }
+.mob { display: none; }
+@media (max-width: 760px) {
+  .dsk { display: none; } .mob { display: inline; }
+  .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "brand tools" "room info"; gap: 8px; align-items: center; }
+  .brand { grid-area: brand; justify-self: start; }
+  .tools { grid-area: tools; justify-self: end; margin: 0; }
+  .roomchip { grid-area: room; justify-self: start; }
+  .roomchip .lbl { display: none; }
+  .roundinfo { grid-area: info; width: auto; order: 0; margin: 0; justify-content: flex-end; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; min-width: 0; text-align: right; }
+  .roundinfo .trump { padding: 1px 9px 1px 6px; }
+  .roundinfo .trump b { font-size: 17px; }
+}
+.rankrows .mini { min-width: 28px; height: 38px; font-size: 15px; }
+.rankrows .pkcards { gap: 4px; }
+
+.tnums .tkick.refill { margin-top: 3px; }

@@ -9,9 +9,9 @@
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   const STREET = { preflop: 'Pre-flop', flop: 'Flop', turn: 'Turn', river: 'River' };
 
-  const mini = (c, big) => {
+  const mini = (c, big, hl) => {
     const s = c.slice(-1), r = c.slice(0, -1);
-    return `<span class="mini ${s === 'H' || s === 'D' ? 'red' : ''}${big ? ' lg' : ''}">${esc(r)}${K.SUIT[s]}</span>`;
+    return `<span class="mini ${s === 'H' || s === 'D' ? 'red' : ''}${big ? ' lg' : ''}${hl ? ' hl' : ''}">${esc(r)}${K.SUIT[s]}</span>`;
   };
   const serverNow = (v) => Date.now() + (v._recv ? v.serverTime - v._recv : 0);
 
@@ -41,15 +41,21 @@
     const winners = new Set();
     if (ended && v.result) for (const pot of v.result.pots) if (!pot.refund) for (const w of pot.winners) winners.add(w.pid);
 
+    const showdown = ended && v.result && v.result.showdown;
+    const hl = new Set();
+    if (showdown) for (const pot of v.result.pots) if (!pot.refund) for (const w of pot.winners) for (const c of (v.result.hands[w.pid] || { best: [] }).best) hl.add(c);
+    const won = winnings(v);
     if (P.boardHand !== v.handNo) { P.boardHand = v.handNo; P.boardShown = 0; }
     const board = Array.from({ length: 5 }, (_, i) => (v.board[i]
-      ? K.cardHtml(v.board[i], `pk${i >= P.boardShown ? ' fresh' : ''}`)
+      ? K.cardHtml(v.board[i], `pk${i >= P.boardShown ? ' fresh' : ''}${showdown ? (hl.has(v.board[i]) ? ' pkwincard' : ' pkdimcard') : ''}`)
       : '<div class="pkslot"></div>')).join('');
     P.boardShown = v.board.length;
     const sides = v.pots.length > 1 ? `<div class="pkside">${v.pots.map((a, i) => `${i === 0 ? 'Main' : 'Side ' + i} ${fmt(a)}`).join(' · ')}</div>` : '';
 
     let h = '<div class="felt"><div class="felt-mark">♠</div></div>';
-    h += `<div class="pkcenter"><div class="pkpot">Pot <b>${fmt(v.pot)}</b></div>${sides}<div class="pkboard">${board}</div></div>`;
+    const winners0 = ended ? Object.keys(won) : [];
+    const centerLabel = winners0.length ? `<div class="pkpot win">🏆 ${winners0.map((id) => `${esc(nameOf(v, id))} <b>+${fmt(won[id])}</b>`).join(' · ')}</div>` : `<div class="pkpot">Pot <b>${fmt(v.pot)}</b></div>`;
+    h += `<div class="pkcenter">${centerLabel}${sides}<div class="pkboard">${board}</div></div>`;
 
     for (const p of v.players) {
       const gp = g(p.seat);
@@ -60,7 +66,7 @@
       const isMe = me && p.id === me.id;
       const turn = v.turnSeat === p.seat;
       let cards = '';
-      if (!isMe && p.inHand) cards = p.cards ? p.cards.map((c) => mini(c)).join('') : '<span class="mini back"></span><span class="mini back"></span>';
+      if (!isMe && p.inHand) cards = p.cards ? p.cards.map((c) => mini(c, false, showdown && hl.has(c))).join('') : '<span class="mini back"></span><span class="mini back"></span>';
       const handName = ended && v.result && v.result.hands[p.id] ? v.result.hands[p.id].name : '';
       let act = p.out ? (p.place ? `Out · ${ordinal(p.place)}` : 'Out') : p.lastAct;
       if (act === 'SB' || act === 'BB') act = '';
@@ -85,7 +91,7 @@
     handEl.style.setProperty('--ov', '10px');
     if (v.hand.length && v.phase !== 'lobby') {
       const folded = myP && (myP.folded || myP.out);
-      handEl.innerHTML = v.hand.map((c) => K.cardHtml(c, `pkhole${folded ? ' dim' : ''}`)).join('');
+      handEl.innerHTML = v.hand.map((c) => K.cardHtml(c, `pkhole${folded ? ' dim' : ''}${showdown && hl.has(c) ? ' pkwincard' : ''}`)).join('');
     } else {
       handEl.innerHTML = myP && myP.out ? '<div class="empty-hand">You are out. You can keep watching and chatting.</div>' : '';
     }
@@ -98,6 +104,14 @@
     renderTracker(v);
   }
 
+  const nameOf = (v, id) => (v.players.find((x) => x.id === id) || { name: '?' }).name;
+  /** Total each player won this hand (uncalled bets handed back are not wins). */
+  function winnings(v) {
+    const out = {};
+    if (v.result) for (const pot of v.result.pots) if (!pot.refund) for (const w of pot.winners) out[w.pid] = (out[w.pid] || 0) + w.amount;
+    return out;
+  }
+  const isHost = (v) => !!v.me && v.hostId === v.me.id;
   const ordinal = (i) => (i === 1 ? '1st' : i === 2 ? '2nd' : i === 3 ? '3rd' : `${i}th`);
 
   /* --------------------------------------------------------------- actions */
@@ -113,8 +127,7 @@
       else st.textContent = '';
     } else if (v.phase === 'handEnd') st.textContent = `Hand ${v.handNo} complete`;
     else if (v.phase === 'finished') st.textContent = 'Game over';
-    if (myP && myP.out && v.phase !== 'finished') st.innerHTML += ' <span class="muted">You are out, watching.</span>';
-
+   
     if (sig === P.sig && box.childElementCount) return; // keep the slider / input state while chat and reactions tick by
     P.sig = sig;
     if (v.phase !== 'betting') { box.innerHTML = resultHtml(v); return; }
@@ -156,20 +169,29 @@
 
   function resultHtml(v) {
     const r = v.result; if (!r) return '';
-    const name = (pid) => (v.players.find((p) => p.id === pid) || { name: '?' }).name;
-    const multi = r.pots.length > 1;
-    const lines = r.pots.map((pot, i) => {
-      const label = pot.refund ? 'Uncalled bet returned' : multi ? (i === 0 ? 'Main pot' : `Side pot ${i}`) : 'Pot';
-      const who = pot.winners.map((w) => `<b>${esc(name(w.pid))}</b> +${fmt(w.amount)}${!pot.refund && r.hands[w.pid] ? ` <span class="muted">(${esc(r.hands[w.pid].name)})</span>` : ''}`).join(', ');
-      return `<div class="pkline"><span class="pklabel">${label}</span> ${who}</div>`;
+    const won = winnings(v);
+    const ids = Object.keys(won);
+    const split = ids.length > 1;
+    const banner = ids.map((id) => {
+      const hand = r.hands[id];
+      const cards = hand ? hand.best.map((c) => mini(c, true, true)).join('') : '';
+      return `<div class="pkwinner"><div class="pktrophy">🏆</div>
+        <div class="pkwtext"><div class="pkwname">${esc(nameOf(v, id))} ${split ? 'splits the pot' : 'wins'} <b>+${fmt(won[id])}</b></div>
+        <div class="pkwhand">${hand ? esc(hand.name) : 'Everyone else folded'}</div></div>${cards ? `<div class="pkcards">${cards}</div>` : ''}</div>`;
     }).join('');
+    const multi = r.pots.length > 1;
+    const potLines = multi || r.pots.some((x) => x.refund) ? r.pots.map((pot, i) => {
+      const label = pot.refund ? 'Uncalled bet returned' : i === 0 ? 'Main pot' : `Side pot ${i}`;
+      return `<div class="pkline"><span class="pklabel">${label} ${fmt(pot.amount)}</span> ${pot.winners.map((w) => `<b>${esc(nameOf(v, w.pid))}</b>`).join(', ')}</div>`;
+    }).join('') : '';
     let shown = '';
     if (r.showdown) {
-      shown = `<div class="pkshown">${Object.keys(r.hands).map((pid) => `<div class="pkshow"><span>${esc(name(pid))}</span><span class="pkcards">${r.cards[pid].map((c) => mini(c, true)).join('')}</span><em>${esc(r.hands[pid].name)}</em></div>`).join('')}</div>`;
+      shown = `<div class="pkshown">${Object.keys(r.hands).map((pid) => `<div class="pkshow ${won[pid] ? 'w' : ''}"><span>${esc(nameOf(v, pid))}${won[pid] ? ' 🏆' : ''}</span><span class="pkcards">${r.cards[pid].map((c) => mini(c, true, r.hands[pid].best.includes(c))).join('')}</span><em>${esc(r.hands[pid].name)}</em></div>`).join('')}</div>`;
     }
-    const out = r.busted && r.busted.length ? `<div class="pkline muted">Eliminated: ${r.busted.map((pid) => esc(name(pid))).join(', ')}</div>` : '';
+    const busted = (r.busted || []).map((pid) => v.players.find((x) => x.id === pid)).filter(Boolean);
+    const out = busted.length ? `<div class="pkbust">${busted.map((b) => `<div class="pkbustrow"><span>💀 <b>${esc(b.name)}</b> is out</span>${isHost(v) && v.phase === 'handEnd' ? `<button class="btn small primary" type="button" data-refill="${esc(b.id)}">Refill ${fmt(v.settings.startingChips)}</button>` : ''}</div>`).join('')}</div>` : '';
     const next = v.phase === 'handEnd' ? `<div class="pkcount muted">Next hand in <b id="pkCountdown">…</b>s</div>` : '';
-    return `<div class="pkresult"><div class="pktitle">${r.showdown ? 'Showdown' : 'Hand over'}</div>${lines}${shown}${out}${next}</div>`;
+    return `<div class="pkresult">${banner}${potLines}${shown}${out}${next}</div>`;
   }
 
   /* ---------------------------------------------------------- tracker/log */
@@ -189,9 +211,13 @@
       else if (p.folded && v.phase !== 'lobby') label = 'Folded';
       else label = p.bet ? `Bet ${fmt(p.bet)}` : 'In hand';
       const isMe = v.me && p.id === v.me.id;
+      const host = isHost(v);
+      if (p.out && p.refill) label = 'Refill next hand';
+      const kick = host && !isMe && !p.out && v.phase !== 'finished' ? `<button type="button" class="tkick" data-kickmid="${esc(p.id)}" aria-label="Remove ${esc(p.name)} from the game" title="Remove player">✕</button>` : '';
+      const refill = host && p.out && !p.kicked && !p.refill && ['betting', 'handEnd'].includes(v.phase) ? `<button type="button" class="tkick refill" data-refill="${esc(p.id)}">+ Refill</button>` : '';
       return `<li class="trow ${cls} ${isMe ? 'me' : ''}"><div class="avatar" style="background:${avatarColor(p.seat)}">${esc(initial(p.name))}</div>
-        <div class="tmain"><div class="tname">${esc(p.name)}${isMe ? ' (you)' : ''}</div><div class="tbar"><i style="width:${Math.round((p.chips / total) * 100)}%"></i></div></div>
-        <div class="tnums"><b>${fmt(p.chips)}</b><span class="tlabel">${label}</span></div></li>`;
+        <div class="tmain"><div class="tname"><span>${esc(p.name)}${isMe ? ' (you)' : ''}</span>${kick}</div><div class="tbar"><i style="width:${Math.round((p.chips / total) * 100)}%"></i></div></div>
+        <div class="tnums"><b>${fmt(p.chips)}</b><span class="tlabel">${label}</span>${refill}</div></li>`;
     }).join('');
     const log = v.log.slice(-(collapsible ? 8 : 16)).reverse().map((l) => `<li>${esc(l.text)}</li>`).join('');
     return `${head}<ul class="tlist">${rows}</ul><div class="pkloghead">Hand log</div><ol class="pklog">${log || '<li class="muted">Nothing yet.</li>'}</ol>`;
@@ -227,11 +253,47 @@
   }
 
   function openStandings(v) {
+    const host = isHost(v);
     const sorted = v.players.slice().sort((a, b) => (a.out - b.out) || (a.out ? a.place - b.place : b.chips - a.chips));
-    const rows = sorted.map((p, i) => `<tr class="${v.me && p.id === v.me.id ? 'me' : ''}"><td>${esc(p.name)}</td><td>${fmt(p.chips)}</td><td>${p.out ? `Out · ${ordinal(p.place)}` : p.allIn ? 'All-in' : p.folded ? 'Folded' : 'In hand'}</td></tr>`).join('');
+    const rows = sorted.map((p) => {
+      const isMe = v.me && p.id === v.me.id;
+      const status = p.out ? (p.kicked ? 'Removed' : `Out · ${ordinal(p.place)}${p.refill ? ' · refill next hand' : ''}`) : p.allIn ? 'All-in' : p.folded && v.phase !== 'lobby' ? 'Folded' : 'In hand';
+      const refill = host && p.out && !p.kicked && !p.refill && ['betting', 'handEnd'].includes(v.phase) ? `<button class="btn small primary" type="button" data-refill="${esc(p.id)}">Refill</button>` : '';
+      const kick = host && !isMe && !p.out && v.phase !== 'finished' ? `<button class="btn small danger" type="button" data-kickmid="${esc(p.id)}">Remove</button>` : '';
+      return `<tr class="${isMe ? 'me' : ''}"><td>${esc(p.name)}</td><td>${fmt(p.chips)}</td><td>${status}</td>${host ? `<td>${refill}${kick}</td>` : ''}</tr>`;
+    }).join('');
     K.openModal(`<div class="sheet"><h2>Chip counts</h2><p class="sub">Hand ${v.handNo}. Blinds ${fmt(v.blinds.sb)}/${fmt(v.blinds.bb)}.</p>
-      <div class="tablescroll"><table class="results"><thead><tr><th>Player</th><th>Chips</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="tablescroll"><table class="results"><thead><tr><th>Player</th><th>Chips</th><th>Status</th>${host ? '<th></th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
       <div class="sheet-actions"><button class="btn ghost" data-closemodal type="button">Close</button></div></div>`);
+  }
+
+  function openRefill() {
+    const v = K.S.view; if (!v) return;
+    const outs = v.players.filter((p) => p.out && !p.kicked);
+    const rows = outs.map((p) => `<div class="kickrow"><div class="avatar" style="background:${avatarColor(p.seat)}">${esc(initial(p.name))}</div>
+      <div class="grow"><strong>${esc(p.name)}</strong><div class="sub">${p.refill ? 'Refill next hand' : `Out · ${ordinal(p.place)}`}</div></div>
+      ${p.refill ? '' : `<button class="btn primary small" type="button" data-refill="${esc(p.id)}">Refill ${fmt(v.settings.startingChips)}</button>`}</div>`).join('');
+    K.openModal(`<div class="sheet"><h2>Refill a player</h2><p class="sub">Give a player who ran out a fresh stack of ${fmt(v.settings.startingChips)} chips. Between hands they are dealt in next hand; during a hand they join the next one.</p>
+      <div class="kicklist">${rows || '<p class="sub">Nobody is out right now.</p>'}</div><div class="sheet-actions"><button class="btn ghost" data-closemodal type="button">Close</button></div></div>`);
+  }
+
+  function openRanks() {
+    const rows = [
+      ['Royal flush', 'A K Q J 10, all one suit', ['AS', 'KS', 'QS', 'JS', '10S']],
+      ['Straight flush', 'Five in a row, all one suit', ['9H', '8H', '7H', '6H', '5H']],
+      ['Four of a kind', 'Four cards of the same rank', ['QS', 'QH', 'QD', 'QC', '4H']],
+      ['Full house', 'Three of a kind plus a pair', ['KS', 'KH', 'KD', '3C', '3S']],
+      ['Flush', 'Any five cards of one suit', ['AD', 'JD', '8D', '5D', '2D']],
+      ['Straight', 'Five in a row, mixed suits', ['9S', '8H', '7D', '6C', '5S']],
+      ['Three of a kind', 'Three cards of the same rank', ['7S', '7H', '7D', 'KC', '2S']],
+      ['Two pair', 'Two different pairs', ['JS', 'JH', '4D', '4C', 'AS']],
+      ['One pair', 'Two cards of the same rank', ['10S', '10H', 'AD', '8C', '3S']],
+      ['High card', 'None of the above: highest card plays', ['AS', 'JH', '8D', '5C', '2S']],
+    ];
+    K.openModal(`<div class="sheet ranks"><h2>Hand rankings</h2><p class="sub">Best at the top. Your hand is the best five cards from your two plus the five on the table.</p>
+      <ol class="rankrows">${rows.map(([n, d, cs], i) => `<li><span class="rk">${i + 1}</span><div class="rkmain"><b>${n}</b><small>${d}</small></div><span class="pkcards">${cs.map((c) => mini(c)).join('')}</span></li>`).join('')}</ol>
+      <p class="sub">Equal hands are decided by the highest cards (kickers), and suits never break a tie. An ace can be high or low in a straight (A-2-3-4-5 is the lowest straight).</p>
+      <div class="sheet-actions"><button class="btn primary" data-closemodal type="button">Got it</button></div></div>`);
   }
 
   function openRules() {
@@ -254,9 +316,10 @@
 
   /* ---------------------------------------------------------------- events */
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-pk],[data-pkset],[data-pknudge]');
+    const t = e.target.closest('[data-pk],[data-pkset],[data-pknudge],[data-refill]');
     if (!t) return;
     const d = t.dataset;
+    if (d.refill !== undefined) { K.act({ type: 'refill', target: d.refill }).then((r) => { if (r) { const m = $('#modal'); if (m && !m.classList.contains('hidden')) K.closeModal(); } }); return; }
     if (d.pkset !== undefined) { setRaise(d.pkset); return; }
     if (d.pknudge !== undefined) { K.act({ type: 'autoplay', target: d.target }); return; }
     if (d.pk === 'raise') {
@@ -292,5 +355,5 @@
     }
   }, 400);
 
-  K.poker = { renderGame, renderRoundInfo, renderTracker, renderOverlay, openStandings, openRules };
+  K.poker = { renderGame, renderRoundInfo, renderTracker, renderOverlay, openStandings, openRules, openRanks, openRefill };
 })();
