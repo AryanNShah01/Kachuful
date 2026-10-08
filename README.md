@@ -1,8 +1,12 @@
-# Kachuful
+# Kachuful + Poker
 
-Real-time multiplayer Kachuful (also known as Judgement or Oh Hell) for **2 to 8 players**, with in-game chat and emoji reactions. No signup, no framework, no dependencies: a static site plus a few serverless API functions.
+Real-time multiplayer card games for **2 to 8 players**: **Kachuful** (also known as Judgement or Oh Hell) and **Texas Hold'em poker**. Pick the game when you create a room, with in-game chat and emoji reactions. No signup, no framework, no dependencies: a static site plus a few serverless API functions.
 
 ## Features
+
+- Two games in one site: Kachuful and no-limit Texas Hold'em (tournament style: starting stack and blind speed are host settings, blinds rise, bust out and you are eliminated, last player with chips wins)
+- Poker rules: dealer button, small/big blinds, heads-up rules, min-raise rules, all-ins, side pots, uncalled bets returned, split pots, best five of seven cards, live hand strength
+- Host can close the table or remove a player mid-game
 
 - Private rooms with a 5-character code and shareable invite link
 - Host picks the table size (2 to 8 seats), round style and scoring in the lobby
@@ -54,10 +58,14 @@ Rooms expire after 24 hours of inactivity.
 | `api/action.js` | Everything a player does: start, bid, play, chat, react, settings, kick, leave |
 | `api/transfer.js` | Issue and redeem one-time device transfer codes |
 | `lib/engine.js` | Pure rules: deck, legal plays, trick winner, hook rule, scoring |
-| `lib/room.js` | Room state machine and per-player view (hides other hands and tokens) |
+| `lib/poker.js` | Pure poker rules: hand evaluation, side pots, blind levels |
+| `lib/pokerRoom.js` | Poker room state machine and per-player view |
+| `lib/games.js` | Picks the rules module for a room |
+| `lib/room.js` | Kachuful room state machine and per-player view (hides other hands and tokens) |
 | `lib/store.js` | Upstash Redis REST client with in-memory fallback and per-room locking |
 | `dev-server.js` | Local server that mirrors the Vercel routing |
 | `scripts/simulate.js` | Plays hundreds of random full games and checks the rules |
+| `scripts/poker.js` | Hand ranking, side pots and hundreds of random poker tournaments |
 | `scripts/e2e.js` | Starts the server and plays a full 8-player game over HTTP |
 
 Clients poll `/api/state` about once a second (every 4 seconds in a background tab). Unchanged polls return a tiny response. Vercel does not support long-lived WebSocket connections, which is why polling is used.
@@ -66,7 +74,9 @@ Run the checks yourself any time:
 
 ```bash
 node scripts/simulate.js
+node scripts/poker.js
 node scripts/e2e.js
+# or all at once: npm test
 ```
 
 ## Rules in brief

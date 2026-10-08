@@ -422,3 +422,87 @@ html, body { overflow-x: hidden; }
 .kickrow .grow { flex: 1; min-width: 0; }
 .kickrow .sub { margin: 0; font-size: 12px; }
 @media (max-width: 760px) { .handtools .sortseg button { font-size: 12px; padding: 7px 2px; } }
+
+/* ---------- game picker ---------- */
+.gamepick button { flex: 1; min-height: 44px; font-weight: 600; font-size: 15px; }
+.gamepick { flex-wrap: nowrap; }
+.rulebtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.gametag { color: var(--brass); font-weight: 600; font-size: 15px; margin: 0 0 4px; }
+.lobby-head .gametag { margin-bottom: 2px; }
+
+/* ---------- poker table ---------- */
+.table.pk { margin-bottom: 50px; }
+.pkcenter { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 6px; z-index: 2; width: 76%; }
+.pkpot { background: rgba(5, 25, 20, .8); border: 1px solid var(--brass); border-radius: 999px; padding: 2px 14px; font-size: 14px; color: var(--ivory); }
+.pkpot b { color: var(--brass); font-family: var(--display); font-size: 17px; }
+.pkside { font-size: 12px; color: var(--muted); }
+.pkboard { display: flex; gap: clamp(3px, 1vw, 8px); justify-content: center; }
+.card.pk { --cw: clamp(34px, 8.4vw, 60px); }
+.pkslot { width: clamp(34px, 8.4vw, 60px); aspect-ratio: 1 / 1.4; border: 2px dashed rgba(255, 255, 255, .16); border-radius: 8px; }
+.pkseat { z-index: 4; }
+.pkseat.gone { opacity: .5; }
+.pkseat .st b { font-family: var(--display); font-size: 14px; }
+.pkseat .tag.blind { left: -8px; bottom: -4px; background: var(--brass); color: #2a1e08; }
+.pkmini { display: flex; gap: 2px; justify-content: center; }
+.mini { display: inline-grid; place-items: center; min-width: 22px; height: 30px; padding: 0 2px; border-radius: 4px; background: var(--ivory); color: var(--ink); font: 700 12px/1 var(--display); box-shadow: 0 2px 4px rgba(0, 0, 0, .35); }
+.mini.red { color: var(--red); }
+.mini.back { background: repeating-linear-gradient(45deg, #1b4f8a 0 4px, #17437a 4px 8px); box-shadow: inset 0 0 0 2px var(--ivory), 0 2px 4px rgba(0, 0, 0, .35); min-width: 18px; }
+.mini.lg { min-width: 30px; height: 40px; font-size: 16px; }
+.pkact { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(255, 255, 255, .14); color: #fff; white-space: nowrap; }
+.pkact.allin { background: var(--brass); color: #2a1e08; }
+.pkact.dim { background: rgba(0, 0, 0, .35); color: var(--muted); }
+.pkhn { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--ivory); color: var(--ink); max-width: 150px; white-space: normal; line-height: 1.15; text-align: center; }
+.pkwin .avatar { box-shadow: 0 0 0 3px var(--ok), 0 0 26px 6px rgba(127, 224, 166, .55); animation: pulse .9s ease 2; }
+.pkbet { position: absolute; transform: translate(-50%, -50%); z-index: 3; display: flex; align-items: center; gap: 4px; background: rgba(5, 25, 20, .82); border: 1px solid rgba(227, 187, 98, .6); border-radius: 999px; padding: 1px 9px 1px 5px; font-size: 12px; font-weight: 700; color: var(--ivory); }
+.pkbet i { width: 12px; height: 12px; border-radius: 50%; background: var(--brass); box-shadow: inset 0 0 0 2px #fff6d6, 0 1px 2px rgba(0, 0, 0, .4); }
+.pkhand { gap: 0; }
+.pkhand .card { margin-left: 10px; }
+.pkhand .card:first-child { margin-left: 0; }
+.card.pkhole { --cw: clamp(64px, 11vw, 84px); }
+.card.pkhole.dim { filter: brightness(.55) saturate(.7); }
+.pkhandname { font-size: 14px; color: var(--muted); text-align: center; }
+.pkhandname b { color: var(--brass); }
+.muted { color: var(--muted); }
+
+.pkbar { width: min(100%, 520px); display: grid; gap: 8px; }
+.pkmain { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.pkmain .btn { min-height: 52px; font-size: 17px; }
+.pkraise { display: grid; gap: 8px; padding: 10px; border-radius: 16px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); }
+.pkpresets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.pkpresets button { border: 1px solid var(--line); background: rgba(255, 255, 255, .06); border-radius: 10px; padding: 8px 2px; font-size: 13px; font-weight: 600; min-height: 38px; }
+.pkpresets button:hover { background: rgba(255, 255, 255, .14); }
+.pkslide { display: flex; align-items: center; gap: 10px; }
+.pkslide input[type="range"] { flex: 1; min-width: 0; accent-color: var(--brass); height: 28px; }
+.pkslide input[type="number"] { width: 104px; background: var(--ivory); color: var(--ink); border: 2px solid transparent; border-radius: 10px; padding: 8px 10px; font-size: 16px; font-weight: 700; min-height: 42px; }
+.pkslide input[type="number"]:focus { outline: none; border-color: var(--brass); }
+.pkgo { min-height: 52px; font-size: 17px; }
+.pkresult { width: min(100%, 560px); display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: rgba(0, 0, 0, .28); border: 1px solid var(--line); text-align: center; }
+.pktitle { font-family: var(--display); font-size: 20px; color: var(--brass); }
+.pkline { font-size: 15px; }
+.pklabel { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: 4px; }
+.pkshown { display: grid; gap: 4px; }
+.pkshow { display: grid; grid-template-columns: 1fr auto 1.4fr; align-items: center; gap: 8px; font-size: 13px; text-align: left; padding: 3px 6px; border-radius: 8px; background: rgba(255, 255, 255, .05); }
+.pkshow em { font-style: normal; color: var(--brass); }
+.pkcards { display: inline-flex; gap: 3px; }
+.pkcount { font-size: 14px; }
+.pkloghead { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 10px 0 4px; }
+.pklog { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; max-height: 260px; overflow-y: auto; }
+.pklog li { padding: 3px 8px; border-radius: 8px; background: rgba(255, 255, 255, .05); }
+.pklog li:first-child { background: rgba(227, 187, 98, .15); }
+.rankings { padding-left: 22px; margin: 0; } .rankings li { margin-bottom: 3px; color: #dcefe7; font-size: 15px; }
+.side-tracker { max-height: 62%; }
+@media (max-width: 760px) {
+  .table.pk { margin-bottom: 44px; }
+  .card.pk, .pkslot { --cw: 38px; width: 38px; }
+  .pkpot { font-size: 13px; padding: 1px 10px; }
+  .pkseat .st b { font-size: 12px; }
+  .mini { min-width: 17px; height: 24px; font-size: 10px; }
+  .mini.back { min-width: 14px; }
+  .pkact, .pkhn { font-size: 10px; padding: 0 6px; }
+  .pkhn { max-width: 90px; }
+  .card.pkhole { --cw: 68px; }
+  .pkshow { grid-template-columns: 1fr auto; } .pkshow em { grid-column: 1 / -1; }
+  .pkmain .btn, .pkgo { min-height: 50px; }
+}
+
+.pkgame .status { order: 1; } .pkgame .handtools { order: 2; } .pkgame .hand { order: 3; } .pkgame .actions { order: 4; } .pkgame .tracker { order: 6; }

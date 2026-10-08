@@ -1,5 +1,6 @@
 import { route } from '../lib/http.js';
-import { viewFor, findByToken, touch, presenceSig } from '../lib/room.js';
+import { findByToken, touch, presenceSig } from '../lib/room.js';
+import { viewForRoom } from '../lib/games.js';
 import { loadRoom, withRoom, normalizeCode } from '../lib/store.js';
 import { GameError } from '../lib/engine.js';
 
@@ -24,5 +25,5 @@ export default route('GET', async ({ query }) => {
   if (String(query.v) === String(room.v) && query.ps === ps) {
     return { unchanged: true, serverTime: now };
   }
-  return viewFor(room, pid, now);
+  return viewForRoom(room, pid, now);
 });

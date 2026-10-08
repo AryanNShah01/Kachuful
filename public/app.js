@@ -43,7 +43,7 @@
     session: null, view: null, lastV: '', lastPs: '', timer: null, failures: 0,
     hold: null, seenTrick: 0, seenReact: 0, seenChat: 0, unread: 0, chatOpen: false,
     sel: null, drawn: new Set(), busy: false, size: 6, peekTimer: null, chatRenderedId: -1,
-    xferTimer: null, handSort: store.get('kachuful.sort') || 'suit', lastChange: Date.now(), hiddenSince: 0, trackOpen: true, titleBase: document.title,
+    xferTimer: null, game: 'kachuful', handSort: store.get('kachuful.sort') || 'suit', lastChange: Date.now(), hiddenSince: 0, trackOpen: true, titleBase: document.title,
   };
 
   /* ---------------------------------------------------------------- api layer */
@@ -123,7 +123,11 @@
     $('#sizeDown').onclick = () => { S.size = Math.max(MIN_SEATS, S.size - 1); sync(); };
     $('#sizeUp').onclick = () => { S.size = Math.min(MAX_SEATS, S.size + 1); sync(); };
     sync();
-    $('#openRules').onclick = openRules;
+    $('#openRules').onclick = () => openRules('kachuful');
+    $('#openPokerRules').onclick = () => openRules('poker');
+    $$('[data-pickgame]').forEach((b) => {
+      b.onclick = () => { S.game = b.dataset.pickgame; $$('[data-pickgame]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); };
+    });
     $$('.code-input').forEach((i) => i.addEventListener('input', () => { i.value = i.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); }));
 
     $('#joinForm').onsubmit = async (e) => {
@@ -143,7 +147,7 @@
       const name = needName(); if (!name) return;
       setBusy(e.target, true);
       try {
-        const r = await api('/api/create', { method: 'POST', body: { name, settings: { maxPlayers: S.size } } });
+        const r = await api('/api/create', { method: 'POST', body: { name, game: S.game, settings: { maxPlayers: S.size } } });
         enterRoom({ ...r, name });
       } catch (err) { toast(err.message, true); } finally { setBusy(e.target, false); }
     };
@@ -233,6 +237,7 @@
   /* --------------------------------------------------------------- applyView */
   function applyView(d) {
     if (d.unchanged) return;
+    d._recv = Date.now();
     S.lastChange = Date.now();
     const first = S.view === null;
     const prev = S.view;
@@ -276,7 +281,7 @@
     render();
   }
 
-  const isMyTurn = (v) => !!v && !!v.me && v.turnSeat !== null && v.turnSeat === v.me.seat && (v.phase === 'bidding' || v.phase === 'playing');
+  const isMyTurn = (v) => !!v && !!v.me && v.turnSeat !== null && v.turnSeat === v.me.seat && (v.phase === 'bidding' || v.phase === 'playing' || v.phase === 'betting');
   const holding = () => !!S.hold && Date.now() < S.hold.until;
 
   /* ------------------------------------------------------------------ render */
@@ -286,8 +291,11 @@
     const lobby = v.phase === 'lobby';
     $('#lobbyView').classList.toggle('hidden', !lobby);
     $('#gameView').classList.toggle('hidden', lobby);
+    $('#homeBtn').innerHTML = '<span>♠</span> ' + (v.game === 'poker' ? 'Poker' : 'Kachuful');
+    $('#table').classList.toggle('pk', v.game === 'poker');
+    $('#gameView').classList.toggle('pkgame', v.game === 'poker');
     renderRoundInfo(v);
-    if (lobby) renderLobby(v); else renderGame(v);
+    if (lobby) renderLobby(v); else if (v.game === 'poker') window.KF.poker.renderGame(v); else renderGame(v);
     renderChat(v);
     renderOverlay(v);
     if (!$('#reactBar').childElementCount) buildReactBar();
@@ -295,6 +303,7 @@
 
   function renderRoundInfo(v) {
     const el = $('#roundInfo');
+    if (v.game === 'poker' && v.phase !== 'lobby') { window.KF.poker.renderRoundInfo(v, el); return; }
     if (!v.round) { el.innerHTML = `<span>${v.players.length} of ${v.settings.maxPlayers} seated</span>`; return; }
     const t = v.round.trump;
     el.innerHTML = `<span>Round ${v.round.index + 1} of ${v.round.total}</span><span>${v.round.cards} card${v.round.cards > 1 ? 's' : ''} each</span>
@@ -317,12 +326,26 @@
         ${isHost && !you ? `<button class="btn ghost small" data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}
       </li>`);
     }
+    const poker = v.game === 'poker';
     const plan = roundPlan(Math.max(n, 2), v.settings.roundStyle);
     const maxCards = Math.min(13, Math.floor(52 / Math.max(n, 2)));
     const styleBtn = (key, label) => `<button type="button" data-style="${key}" aria-pressed="${v.settings.roundStyle === key}" ${isHost ? '' : 'disabled'}>${label}</button>`;
     const scoreBtn = (key, label) => `<button type="button" data-scoring="${key}" aria-pressed="${v.settings.scoring === key}" ${isHost ? '' : 'disabled'}>${label}</button>`;
+    const bb0 = 2 * Math.max(1, Math.round((v.settings.startingChips || 1000) / 100));
+    const chipBtn = (c) => `<button type="button" data-chips="${c}" aria-pressed="${v.settings.startingChips === c}" ${isHost ? '' : 'disabled'}>${c.toLocaleString('en-US')}</button>`;
+    const blindBtn = (k, label) => `<button type="button" data-blinds="${k}" aria-pressed="${v.settings.handsPerLevel === k}" ${isHost ? '' : 'disabled'}>${label}</button>`;
+    const pokerRows = poker ? `
+        <div class="setrow"><span>Starting chips</span>
+          <div class="seg">${[500, 1000, 2000, 5000].map(chipBtn).join('')}</div>
+          <span class="note">Everyone starts with the same stack. Blinds start at ${bb0 / 2}/${bb0}, so that is ${Math.round((v.settings.startingChips || 1000) / bb0)} big blinds each.</span>
+        </div>
+        <div class="setrow"><span>Blinds go up</span>
+          <div class="seg">${blindBtn(5, 'Every 5 hands')}${blindBtn(10, 'Every 10 hands')}${blindBtn(15, 'Every 15 hands')}${blindBtn(0, 'Never')}</div>
+          <span class="note">Texas Hold’em, no-limit, played as a tournament: bust out and you’re eliminated, last player with chips wins.</span>
+        </div>` : '';
     const html = `
       <div class="lobby-head">
+        <p class="gametag">${poker ? '♥ Texas Hold’em · No-limit tournament' : '♠ Kachuful'}</p>
         <h2>${n < MIN_SEATS ? 'Waiting for players' : 'Table is ready'}</h2>
         <p>Share the code or invite link. The host starts once everyone is seated.</p>
         <div class="codeplate">
@@ -342,14 +365,14 @@
           </div>
           <span class="note">Between ${MIN_SEATS} and ${MAX_SEATS} players. You can open more seats any time before the game starts.</span>
         </div>
-        <div class="setrow"><span>Rounds</span>
+        ${poker ? pokerRows : `<div class="setrow"><span>Rounds</span>
           <div class="seg">${styleBtn('down', 'Fewer cards each round')}${styleBtn('up', 'More cards each round')}${styleBtn('updown', 'Up, then back down')}</div>
           <span class="note">With ${Math.max(n, 2)} players the biggest hand is ${maxCards} cards. This game would run ${plan.length} rounds: ${plan.join(', ')}.</span>
         </div>
         <div class="setrow"><span>Scoring</span>
           <div class="seg">${scoreBtn('classic', 'Classic')}${scoreBtn('penalty', 'Penalty')}</div>
           <span class="note">${v.settings.scoring === 'classic' ? 'Hit your bid exactly to score 10 plus your bid. Miss and you score nothing.' : 'Hit your bid for 10 plus your bid. Miss and you lose points equal to how far off you were.'}</span>
-        </div>
+        </div>`}
       </section>
       <div class="startbar">
         ${isHost
@@ -463,6 +486,7 @@
   }
 
   function renderTracker(v) {
+    if (v.game === 'poker') { window.KF.poker.renderTracker(v); return; }
     const show = v.phase !== 'lobby' && !!v.round;
     const a = $('#trackerSide'), b = $('#trackerInline');
     a.classList.toggle('hidden', !show); b.classList.toggle('hidden', !show);
@@ -567,6 +591,7 @@
 
   function renderOverlay(v) {
     const ov = $('#overlay');
+    if (v.game === 'poker') { window.KF.poker.renderOverlay(v, ov); return; }
     if ((v.phase !== 'roundEnd' && v.phase !== 'finished') || holding()) { if (!ov.classList.contains('hidden')) hideOverlay(); return; }
     const key = `${v.phase}:${v.history.length}:${v.hostId}`;
     if (S.overlayKey === key && !ov.classList.contains('hidden')) return;
@@ -616,6 +641,7 @@
 
   function openScores() {
     const v = S.view; if (!v || v.phase === 'lobby') { toast('Scores appear once the game starts.'); return; }
+    if (v.game === 'poker') { window.KF.poker.openStandings(v); return; }
     const head = v.players.map((p) => `<th ${v.me && p.id === v.me.id ? 'style="color:var(--brass)"' : ''}>${esc(p.name)}</th>`).join('');
     let rows = v.history.map((h) => {
       const cells = v.players.map((p) => {
@@ -636,7 +662,9 @@
       <div class="sheet-actions"><button class="btn ghost" data-closemodal type="button">Close</button></div></div>`);
   }
 
-  function openRules() {
+  function openRules(game) {
+    const g = typeof game === 'string' ? game : S.session && S.view ? S.view.game : 'kachuful';
+    if (g === 'poker') { window.KF.poker.openRules(); return; }
     openModal(`<div class="sheet rules"><h2>How to play Kachuful</h2><p class="sub">A trick-taking game of calling your shot, also known as Judgement or Oh Hell.</p>
       <h3>The goal</h3><p>Predict exactly how many tricks you’ll win each round, then win exactly that many.</p>
       <h3>Each round</h3><ul><li>Everyone gets the same number of cards. The biggest hand is 52 divided by the number of players (at most 13), so 2 to 8 players always works.</li>
@@ -664,7 +692,7 @@
 
   function openKickMenu() {
     const v = S.view; if (!v) return;
-    const rows = v.players.filter((p) => !v.me || p.id !== v.me.id).map((p) =>
+    const rows = v.players.filter((p) => (!v.me || p.id !== v.me.id) && !p.out).map((p) =>
       `<div class="kickrow"><div class="avatar" style="background:${avatarColor(p.seat)}">${esc(initial(p.name))}</div>
         <div class="grow"><strong>${esc(p.name)}</strong><div class="sub">${p.away ? 'Looks away' : 'Active'}</div></div>
         <button class="btn danger small" data-kickmid="${esc(p.id)}" type="button">Remove</button></div>`).join('');
@@ -770,6 +798,8 @@
       if (d.seats) return act({ type: 'settings', settings: { maxPlayers: S.view.settings.maxPlayers + Number(d.seats) } });
       if (d.style) return act({ type: 'settings', settings: { roundStyle: d.style } });
       if (d.scoring) return act({ type: 'settings', settings: { scoring: d.scoring } });
+      if (d.chips) return act({ type: 'settings', settings: { startingChips: Number(d.chips) } });
+      if (d.blinds !== undefined) return act({ type: 'settings', settings: { handsPerLevel: Number(d.blinds) } });
       if ('copycode' in d) return copyText(S.session.code, 'Room code copied');
       if ('share' in d) return shareInvite();
       if ('xfer' in d) return openTransfer();
@@ -796,7 +826,7 @@
     $('#copyCode').onclick = () => copyText(S.session.code, 'Room code copied');
     $('#homeBtn').onclick = () => showLanding();
     $('#btnScores').onclick = openScores;
-    $('#btnRules').onclick = openRules;
+    $('#btnRules').onclick = () => openRules();
     $('#btnMenu').onclick = openMenu;
     $('#btnChat').onclick = () => (S.chatOpen ? closeChat() : openChat());
     $('#chatClose').onclick = closeChat;
@@ -851,6 +881,8 @@
     if (navigator.share) { try { await navigator.share({ title: 'Kachuful', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     copyText(url, 'Invite link copied');
   }
+
+  window.KF = { $, $$, esc, avatarColor, initial, S, act, toast, SUIT, SUIT_NAME, isRed, cardHtml, openModal, closeModal, isMobile, isDesktop, hideOverlay };
 
   /* -------------------------------------------------------------------- boot */
   initLanding();

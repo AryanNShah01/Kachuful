@@ -26,11 +26,11 @@
         <div class="hero-copy">
           <p class="kicker"><span class="suit-dot">♠</span> The Gujarati trick-taking game</p>
           <h1>Kachuful</h1>
-          <p class="lede">Call your bid. Take your tricks. Your table is one code away, whether everyone is across the room or across the country.</p>
+          <p class="lede">Call your bid. Take your tricks. Your table is one code away, whether everyone is across the room or across the country. Pick Kachuful or Texas Hold’em poker when you create a room.</p>
           <ul class="chips" aria-label="Highlights">
-            <li>2–8 players</li><li>No signup</li><li>Chat and reactions</li><li>Rejoin anytime</li>
+            <li>Kachuful &amp; Poker</li><li>2–8 players</li><li>No signup</li><li>Chat and reactions</li><li>Rejoin anytime</li>
           </ul>
-          <button class="btn ghost" id="openRules" type="button">How to play</button>
+          <div class="rulebtns"><button class="btn ghost" id="openRules" type="button">How to play Kachuful</button><button class="btn ghost" id="openPokerRules" type="button">Poker rules</button></div>
         </div>
         <div class="fan" aria-hidden="true">
           <div class="pcard red c1"><b>2</b><i>♦</i><u>♦</u></div>
@@ -61,6 +61,13 @@
           <form class="panel" id="createForm">
             <h3>Create a room</h3>
             <p>Open a private table, then send the room code to your group.</p>
+            <div class="field">
+              <span id="gameLabel">Game</span>
+              <div class="seg gamepick" role="group" aria-labelledby="gameLabel">
+                <button type="button" data-pickgame="kachuful" aria-pressed="true">♠ Kachuful</button>
+                <button type="button" data-pickgame="poker" aria-pressed="false">♥ Poker</button>
+              </div>
+            </div>
             <div class="field">
               <span id="sizeLabel">Seats at the table</span>
               <div class="stepper" role="group" aria-labelledby="sizeLabel">
@@ -153,5 +160,6 @@
   <div id="toast" class="toast hidden" role="status"></div>
 
   <script src="/app.js" defer></script>
+  <script src="/poker.js" defer></script>
 </body>
 </html>

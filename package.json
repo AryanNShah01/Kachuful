@@ -3,12 +3,16 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Real-time multiplayer Kachuful (Judgement / Oh Hell) for 2-8 players, with chat and emoji reactions.",
-  "engines": { "node": ">=20" },
+  "description": "Real-time multiplayer card games (Kachuful and Texas Hold'em poker) for 2-8 players, with chat and emoji reactions.",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node dev-server.js",
     "start": "node dev-server.js",
     "simulate": "node scripts/simulate.js",
-    "e2e": "node scripts/e2e.js"
+    "e2e": "node scripts/e2e.js",
+    "poker": "node scripts/poker.js",
+    "test": "node scripts/simulate.js && node scripts/poker.js && node scripts/e2e.js"
   }
 }
