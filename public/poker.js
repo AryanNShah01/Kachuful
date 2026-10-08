@@ -95,10 +95,7 @@
     } else {
       handEl.innerHTML = myP && myP.out ? '<div class="empty-hand">You are out. You can keep watching and chatting.</div>' : '';
     }
-    const ht = $('#handTools');
-    const showName = v.myHandName && myP && !myP.folded && v.phase !== 'lobby';
-    ht.classList.toggle('hidden', !showName);
-    ht.innerHTML = showName ? `<div class="pkhandname">Your hand: <b>${esc(v.myHandName)}</b></div>` : '';
+    $('#handTools').classList.add('hidden');
 
     renderActions(v, myP);
     renderTracker(v);

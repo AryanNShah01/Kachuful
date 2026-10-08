@@ -75,6 +75,7 @@ function table(count, settings = {}) {
     for (const o of room.players) if (o.id !== p.id) for (const c of room.hands[o.id]) assert.ok(!s.includes(`"${c}"`), 'hole card leaked');
     assert.ok(!s.includes(room.deck[0] ? `"${room.deck[0]}"` : 'zzz'), 'deck leaked');
     assert.ok(!s.includes(p.token));
+    assert.ok(!('myHandName' in pokerView(room, p.id)), 'live hand strength must not be sent');
   }
   act(room, toAct.id, 'raise', 60); // legal min-raise-plus
   assert.equal(room.currentBet, 60);
