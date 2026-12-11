@@ -1,30 +1,28 @@
-# Kachuful + Poker
+# Kachuful
 
 [![CI](https://github.com/AryanNShah01/Kachuful/actions/workflows/ci.yml/badge.svg)](https://github.com/AryanNShah01/Kachuful/actions/workflows/ci.yml)
 
-Real-time multiplayer card games for **2 to 8 players**: **Kachuful** (also known as Judgement or Oh Hell) and **Texas Hold'em poker**. Pick the game when you create a room, with in-game chat and emoji reactions. No signup, no framework, no dependencies: a static site plus a few serverless API functions.
+A real-time multiplayer **trick-taking card game** for **2 to 8 players**: Kachuful, also known as Judgement or Oh Hell. Private rooms, in-game chat and emoji reactions, on phones and desktops. No signup, no framework, no dependencies: a static site plus a few serverless API functions.
+
+There is also a second game mode, tournament-style Texas Hold'em played with play chips. No real money is involved anywhere.
 
 **Live:** [kachuful-eosin.vercel.app](https://kachuful-eosin.vercel.app)
 
 ![A Kachuful game in progress: four players around the table, the current trick in the middle, your hand with legal cards highlighted, live bids and table chat](docs/screenshots/kachuful-game.png)
 
-| Texas Hold'em | Lobby | Phone |
+| Lobby | Phone | Second mode: Hold'em |
 | --- | --- | --- |
-| ![Poker table with blinds, pot and hole cards](docs/screenshots/poker.png) | ![Lobby with room code, invite link, seats and game settings](docs/screenshots/lobby.png) | ![The same game on a phone](docs/screenshots/mobile.png) |
+| ![Lobby with room code, invite link, seats and game settings](docs/screenshots/lobby.png) | ![The same game on a phone](docs/screenshots/mobile.png) | ![Hold'em table with blinds, pot and hole cards](docs/screenshots/poker.png) |
 
 ## Engineering highlights
 
 - **Server-authoritative state on stateless functions.** Every action runs inside a per-room lock (Redis `SET NX PX` with a token, released by a Lua compare-and-delete), re-reads the room, applies the rules and writes it back, so parallel requests from different serverless instances never overwrite each other.
 - **Hidden information stays hidden.** The server builds a separate view for each player and only ever sends your own cards; other players' hands and seat tokens never leave the server.
 - **Cheap polling.** Vercel functions can't hold WebSockets, so clients poll. Each room has a version number and a presence signature, so an unchanged poll returns a tiny `{ unchanged: true }`. Polling slows down in background tabs, and a short per-instance read cache lets players on the same instance share one Redis read.
-- **Rules engines are pure functions**, tested by simulation: hundreds of random full games and poker tournaments check invariants such as follow-suit, the hook rule, chip conservation and side-pot payouts.
+- **Rules engines are pure functions**, tested by simulation: hundreds of random full games check invariants such as follow-suit, the hook rule and scoring, and the Hold'em mode is checked for chip conservation and side-pot payouts.
 - **Zero dependencies**: plain Node.js and browser JavaScript, with an in-memory store for local development.
 
 ## Features
-
-- Two games in one site: Kachuful and no-limit Texas Hold'em (tournament style: starting stack and blind speed are host settings, blinds rise, bust out and you are eliminated, last player with chips wins)
-- Poker rules: dealer button, small/big blinds, heads-up rules, min-raise rules, all-ins, side pots, uncalled bets returned, split pots, best five of seven cards, live hand strength
-- Host can close the table or remove a player mid-game
 
 - Private rooms with a 5-character code and shareable invite link
 - Host picks the table size (2 to 8 seats), round style and scoring in the lobby
@@ -34,7 +32,13 @@ Real-time multiplayer card games for **2 to 8 players**: **Kachuful** (also know
 - Quick emoji reactions that float up the screen for everyone, plus an emoji picker in chat
 - Rejoin anytime on the same device; move your seat to another device with a one-time transfer code
 - Away players: anyone can make a move for a player who has been inactive for 60 seconds
+- Host can close the table or remove a player mid-game
 - Works on phones and desktops
+
+### Second mode: Texas Hold'em (play chips)
+
+- Tournament style: the host sets the starting stack and blind speed, blinds rise, and the last player with chips wins
+- Full rules: dealer button, small and big blinds, heads-up rules, minimum raises, all-ins, side pots, uncalled bets returned, split pots, best five of seven cards
 
 ## Run locally
 
