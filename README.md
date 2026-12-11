@@ -60,7 +60,7 @@ Vercel runs serverless functions that do not share memory, so a Redis database i
    - `UPSTASH_REDIS_REST_URL`
    - `UPSTASH_REDIS_REST_TOKEN`
 
-   (The Marketplace integration may name them `KV_REST_API_URL` and `KV_REST_API_TOKEN`; both are supported.)
+   (The Marketplace integration may name them `KV_REST_API_URL` and `KV_REST_API_TOKEN`, with or without a custom prefix; all of these are supported.)
 4. Deploy. Or from a terminal: `npx vercel --prod`.
 
 Rooms expire after 24 hours of inactivity.
