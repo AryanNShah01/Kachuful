@@ -157,7 +157,10 @@ try {
   assert.equal((await bots[7].state()).status, 401);
   assert.equal((await bots[0].act({ type: 'settings', settings: { maxPlayers: 7, roundStyle: 'updown', scoring: 'penalty' } })).status, 200);
 
-  // concurrency: 7 clients chatting at once must all land (locking)
+  // concurrency: 7 clients chatting at once must all land (locking).
+  // bots[2] chatted earlier; on a fast machine the whole game can finish inside
+  // the 600 ms per-player chat limit, so wait it out to test locking alone.
+  await new Promise((r) => setTimeout(r, 700));
   await Promise.all(bots.slice(0, 7).map((b, i) => b.act({ type: 'chat', text: 'parallel ' + i })));
   const after = (await bots[0].state()).data;
   for (let i = 0; i < 7; i++) assert.ok(after.chat.some((m) => m.text === 'parallel ' + i), 'lost write ' + i);

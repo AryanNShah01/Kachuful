@@ -1,6 +1,24 @@
 # Kachuful + Poker
 
+[![CI](https://github.com/AryanNShah01/Kachuful/actions/workflows/ci.yml/badge.svg)](https://github.com/AryanNShah01/Kachuful/actions/workflows/ci.yml)
+
 Real-time multiplayer card games for **2 to 8 players**: **Kachuful** (also known as Judgement or Oh Hell) and **Texas Hold'em poker**. Pick the game when you create a room, with in-game chat and emoji reactions. No signup, no framework, no dependencies: a static site plus a few serverless API functions.
+
+**Live:** [kachuful-eosin.vercel.app](https://kachuful-eosin.vercel.app)
+
+![A Kachuful game in progress: four players around the table, the current trick in the middle, your hand with legal cards highlighted, live bids and table chat](docs/screenshots/kachuful-game.png)
+
+| Texas Hold'em | Lobby | Phone |
+| --- | --- | --- |
+| ![Poker table with blinds, pot and hole cards](docs/screenshots/poker.png) | ![Lobby with room code, invite link, seats and game settings](docs/screenshots/lobby.png) | ![The same game on a phone](docs/screenshots/mobile.png) |
+
+## Engineering highlights
+
+- **Server-authoritative state on stateless functions.** Every action runs inside a per-room lock (Redis `SET NX PX` with a token, released by a Lua compare-and-delete), re-reads the room, applies the rules and writes it back, so parallel requests from different serverless instances never overwrite each other.
+- **Hidden information stays hidden.** The server builds a separate view for each player and only ever sends your own cards; other players' hands and seat tokens never leave the server.
+- **Cheap polling.** Vercel functions can't hold WebSockets, so clients poll. Each room has a version number and a presence signature, so an unchanged poll returns a tiny `{ unchanged: true }`. Polling slows down in background tabs, and a short per-instance read cache lets players on the same instance share one Redis read.
+- **Rules engines are pure functions**, tested by simulation: hundreds of random full games and poker tournaments check invariants such as follow-suit, the hook rule, chip conservation and side-pot payouts.
+- **Zero dependencies**: plain Node.js and browser JavaScript, with an in-memory store for local development.
 
 ## Features
 
@@ -23,7 +41,7 @@ Real-time multiplayer card games for **2 to 8 players**: **Kachuful** (also know
 Requires Node 20 or newer. There is nothing to install.
 
 ```bash
-cd kachuful
+cd Kachuful
 node dev-server.js
 # open http://localhost:3000
 ```
@@ -91,3 +109,7 @@ node scripts/e2e.js
 
 - Names are unique per table (case-insensitive). If you lose your seat mid-game, generate a transfer code from another device you are still signed in on.
 - Chat and names are rendered as plain text, never HTML.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
